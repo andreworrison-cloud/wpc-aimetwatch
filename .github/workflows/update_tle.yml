@@ -2,8 +2,6 @@ name: Update Hourly 12-Member TLE & Verification
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "15 * * * *"
 
 permissions:
   contents: write

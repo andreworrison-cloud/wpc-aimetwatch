@@ -2,8 +2,6 @@ name: Update 3-Hourly Days 1-5 AI ERO (82-Mem)
 
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "35 */3 * * *"
 
 permissions:
   contents: write
