@@ -1,0 +1,121 @@
+[
+  {
+    "file": "mpd_benchmark_full_2026.geojson",
+    "tag": "full_2026",
+    "mpd_count": 1626,
+    "start_utc": "2026-01-01T00:00Z",
+    "end_utc": "2026-12-13T00:00Z"
+  },
+  {
+    "file": "mpd_benchmark_warm_2026.geojson",
+    "tag": "warm_2026",
+    "mpd_count": 1255,
+    "start_utc": "2026-05-01T00:00Z",
+    "end_utc": "2026-09-30T23:59Z"
+  },
+  {
+    "file": "mpd_benchmark_full_2025.geojson",
+    "tag": "full_2025",
+    "mpd_count": 1281,
+    "start_utc": "2025-01-01T00:00Z",
+    "end_utc": "2025-12-31T23:59Z"
+  },
+  {
+    "file": "mpd_benchmark_warm_2025.geojson",
+    "tag": "warm_2025",
+    "mpd_count": 948,
+    "start_utc": "2025-05-01T00:00Z",
+    "end_utc": "2025-09-30T23:59Z"
+  },
+  {
+    "file": "mpd_benchmark_full_2024.geojson",
+    "tag": "full_2024",
+    "mpd_count": 1205,
+    "start_utc": "2024-01-01T00:00Z",
+    "end_utc": "2024-12-31T23:59Z"
+  },
+  {
+    "file": "mpd_benchmark_warm_2024.geojson",
+    "tag": "warm_2024",
+    "mpd_count": 883,
+    "start_utc": "2024-05-01T00:00Z",
+    "end_utc": "2024-09-30T23:59Z"
+  },
+  {
+    "file": "mpd_benchmark_helene_2024.geojson",
+    "tag": "helene_2024",
+    "mpd_count": 22,
+    "start_utc": "2024-09-26T00:00Z",
+    "end_utc": "2024-09-28T23:59Z"
+  },
+  {
+    "file": "mpd_benchmark_full_2023.geojson",
+    "tag": "full_2023",
+    "mpd_count": 1227,
+    "start_utc": "2023-01-01T00:00Z",
+    "end_utc": "2023-12-31T23:59Z"
+  },
+  {
+    "file": "mpd_benchmark_full_2022.geojson",
+    "tag": "full_2022",
+    "mpd_count": 1182,
+    "start_utc": "2022-01-01T00:00Z",
+    "end_utc": "2022-12-31T23:59Z"
+  },
+  {
+    "file": "mpd_benchmark_full_2021.geojson",
+    "tag": "full_2021",
+    "mpd_count": 1178,
+    "start_utc": "2021-01-01T00:00Z",
+    "end_utc": "2021-12-31T23:59Z"
+  },
+  {
+    "file": "mpd_benchmark_full_2020.geojson",
+    "tag": "full_2020",
+    "mpd_count": 884,
+    "start_utc": "2020-01-01T00:00Z",
+    "end_utc": "2020-12-31T23:59Z"
+  },
+  {
+    "file": "mpd_benchmark_full_2019.geojson",
+    "tag": "full_2019",
+    "mpd_count": 1006,
+    "start_utc": "2019-01-01T00:00Z",
+    "end_utc": "2019-12-31T23:59Z"
+  },
+  {
+    "file": "mpd_benchmark_full_2018.geojson",
+    "tag": "full_2018",
+    "mpd_count": 1078,
+    "start_utc": "2018-01-01T00:00Z",
+    "end_utc": "2018-12-31T23:59Z"
+  },
+  {
+    "file": "mpd_benchmark_full_2017.geojson",
+    "tag": "full_2017",
+    "mpd_count": 952,
+    "start_utc": "2017-01-01T00:00Z",
+    "end_utc": "2017-12-31T23:59Z"
+  },
+  {
+    "file": "mpd_benchmark_full_2016.geojson",
+    "tag": "full_2016",
+    "mpd_count": 809,
+    "start_utc": "2016-01-01T00:00Z",
+    "end_utc": "2016-12-31T23:59Z"
+  },
+  {
+    "file": "mpd_benchmark_high_impact_2021_2026.geojson",
+    "tag": "high_impact_2021_2026 (v5 Con+FFE)",
+    "mpd_count": 2270,
+    "start_utc": "",
+    "end_utc": ""
+  },
+  {
+    "file": "mpd_benchmark_ffe_2016_2026.geojson",
+    "tag": "ffe_2016_2026 (v5 All FFEs)",
+    "mpd_count": 411,
+    "start_utc": "",
+    "end_utc": ""
+  }
+]

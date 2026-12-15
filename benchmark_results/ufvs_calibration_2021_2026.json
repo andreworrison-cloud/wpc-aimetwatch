@@ -1,0 +1,149 @@
+{
+  "West Coast": {
+    "n": 704,
+    "opt_3hr_any_ffw": {
+      "thresh": 0.75,
+      "csi": 0.328,
+      "pod": 0.782,
+      "far": 0.639
+    },
+    "opt_3hr_con_ffe": {
+      "thresh": 0.75,
+      "csi": 0.162,
+      "pod": 0.825,
+      "far": 0.832
+    },
+    "opt_1hr_any_ffw": {
+      "thresh": 0.5,
+      "csi": 0.355,
+      "pod": 0.709,
+      "far": 0.584
+    }
+  },
+  "Southwest": {
+    "n": 1474,
+    "opt_3hr_any_ffw": {
+      "thresh": 0.75,
+      "csi": 0.798,
+      "pod": 0.966,
+      "far": 0.179
+    },
+    "opt_3hr_con_ffe": {
+      "thresh": 0.75,
+      "csi": 0.542,
+      "pod": 0.968,
+      "far": 0.448
+    },
+    "opt_1hr_any_ffw": {
+      "thresh": 0.5,
+      "csi": 0.798,
+      "pod": 0.972,
+      "far": 0.183
+    }
+  },
+  "Interior Mountain West": {
+    "n": 168,
+    "opt_3hr_any_ffw": {
+      "thresh": 1.25,
+      "csi": 0.455,
+      "pod": 0.845,
+      "far": 0.504
+    },
+    "opt_3hr_con_ffe": {
+      "thresh": 2.0,
+      "csi": 0.054,
+      "pod": 0.5,
+      "far": 0.943
+    },
+    "opt_1hr_any_ffw": {
+      "thresh": 0.75,
+      "csi": 0.448,
+      "pod": 0.915,
+      "far": 0.532
+    }
+  },
+  "Northern Plains": {
+    "n": 2264,
+    "opt_3hr_any_ffw": {
+      "thresh": 1.25,
+      "csi": 0.575,
+      "pod": 0.948,
+      "far": 0.406
+    },
+    "opt_3hr_con_ffe": {
+      "thresh": 3.5,
+      "csi": 0.169,
+      "pod": 0.4,
+      "far": 0.773
+    },
+    "opt_1hr_any_ffw": {
+      "thresh": 0.5,
+      "csi": 0.568,
+      "pod": 0.988,
+      "far": 0.429
+    }
+  },
+  "Southern Plains": {
+    "n": 3365,
+    "opt_3hr_any_ffw": {
+      "thresh": 1.0,
+      "csi": 0.689,
+      "pod": 0.98,
+      "far": 0.301
+    },
+    "opt_3hr_con_ffe": {
+      "thresh": 2.25,
+      "csi": 0.245,
+      "pod": 0.717,
+      "far": 0.728
+    },
+    "opt_1hr_any_ffw": {
+      "thresh": 0.25,
+      "csi": 0.682,
+      "pod": 0.999,
+      "far": 0.317
+    }
+  },
+  "Southeast": {
+    "n": 2978,
+    "opt_3hr_any_ffw": {
+      "thresh": 0.75,
+      "csi": 0.62,
+      "pod": 0.979,
+      "far": 0.371
+    },
+    "opt_3hr_con_ffe": {
+      "thresh": 2.25,
+      "csi": 0.227,
+      "pod": 0.552,
+      "far": 0.721
+    },
+    "opt_1hr_any_ffw": {
+      "thresh": 0.5,
+      "csi": 0.616,
+      "pod": 0.967,
+      "far": 0.371
+    }
+  },
+  "Northeast": {
+    "n": 1474,
+    "opt_3hr_any_ffw": {
+      "thresh": 0.75,
+      "csi": 0.698,
+      "pod": 0.954,
+      "far": 0.278
+    },
+    "opt_3hr_con_ffe": {
+      "thresh": 1.75,
+      "csi": 0.299,
+      "pod": 0.64,
+      "far": 0.641
+    },
+    "opt_1hr_any_ffw": {
+      "thresh": 0.5,
+      "csi": 0.702,
+      "pod": 0.951,
+      "far": 0.272
+    }
+  }
+}

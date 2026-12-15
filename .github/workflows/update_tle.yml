@@ -1,0 +1,61 @@
+name: Update Hourly 12-Member TLE & Verification
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "15 * * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wpc-aimetwatch-pages-publish
+  cancel-in-progress: false
+
+jobs:
+  update-tle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install ecCodes & Python dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libeccodes-dev libeccodes-tools
+          pip install -q -r requirements.txt
+
+      - name: Restore TLE slice cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            benchmark_results/tle_slice_cache
+            grib_cache
+          key: tle-cache-${{ github.run_id }}
+          restore-keys: |
+            tle-cache-
+
+      - name: Run 12-Member TLE Recommender & Verification
+        run: |
+          python tle_qpf_engine.py --verify || python tle_qpf_engine.py
+          python export_gh_pages.py --no-replay
+
+      - name: Commit & Push Updated TLE + Verification Snapshots
+        run: |
+          git config user.name "wpc-aimetwatch-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add docs/index.html docs/data/tle_latest.json docs/data/tle_verification_summary.json docs/data/live_layers_snapshot.json benchmark_results/tle_recommender_latest.json benchmark_results/tle_verification_summary.json || true
+          if git diff --cached --quiet; then
+            echo "No TLE changes to commit."
+            exit 0
+          fi
+          git commit -m "Hourly TLE & Verification update ($(date -u '+%Y-%m-%d %H:%MZ')) [skip ci]"
+          git pull --rebase origin main
+          git push origin main

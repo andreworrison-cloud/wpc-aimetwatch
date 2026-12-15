@@ -1,0 +1,59 @@
+name: Update 3-Hourly Days 1-5 AI ERO (82-Mem)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "35 */3 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wpc-aimetwatch-pages-publish
+  cancel-in-progress: false
+
+jobs:
+  update-ai-ero:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install ecCodes & Python dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libeccodes-dev libeccodes-tools
+          pip install -q -r requirements.txt
+
+      - name: Restore AI ERO GRIB cache
+        uses: actions/cache@v4
+        with:
+          path: grib_cache/ai_ero
+          key: ai-ero-cache-${{ github.run_id }}
+          restore-keys: |
+            ai-ero-cache-
+
+      - name: Run WPC Shift-Aware 82-Member Days 1-5 AI ERO
+        run: |
+          python ai_ero_engine.py
+          python export_gh_pages.py --no-replay
+
+      - name: Commit & Push Updated AI ERO Snapshot
+        run: |
+          git config user.name "wpc-aimetwatch-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add docs/index.html docs/data/ai_ero_latest.json docs/data/live_layers_snapshot.json benchmark_results/ai_ero_latest.json || true
+          if git diff --cached --quiet; then
+            echo "No AI ERO changes to commit."
+            exit 0
+          fi
+          git commit -m "3-Hourly Days 1-5 AI ERO update ($(date -u '+%Y-%m-%d %H:%MZ')) [skip ci]"
+          git pull --rebase origin main
+          git push origin main

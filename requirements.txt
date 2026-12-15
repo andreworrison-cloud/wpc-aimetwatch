@@ -1,0 +1,9 @@
+numpy>=1.26
+scipy>=1.11
+requests>=2.31
+shapely>=2.0
+xarray>=2024.1
+cfgrib>=0.9.10
+eccodes>=1.6
+contourpy>=1.2
+joblib>=1.3

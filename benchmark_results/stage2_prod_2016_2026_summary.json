@@ -1,0 +1,113 @@
+{
+  "any_ffw": {
+    "blend_share": {
+      "core_pct": 24.6,
+      "hydro_pct": 75.4
+    },
+    "prior_shift_delta": 0.1324,
+    "oof_2025_2026": {
+      "n": 2906,
+      "auc": 0.841,
+      "pr_auc": 0.921,
+      "brier": 0.1451,
+      "mean_pred_pct": 69.06,
+      "obs_pct": 69.06,
+      "csi": 0.753,
+      "pod": 0.923,
+      "far": 0.197,
+      "hits": 1853,
+      "fa": 454,
+      "miss": 154
+    },
+    "top_gain_pct": {
+      "ffw_preexisting_count": 16.9,
+      "p3_x_log_relief": 11.8,
+      "centroid_lat": 6.0,
+      "tot_rel_dom": 5.7,
+      "centroid_lon": 5.2,
+      "has_preexisting_ffw": 4.6,
+      "hr_sin": 3.6,
+      "prior_mpd_72h_count": 3.0,
+      "p3_diff_dom": 2.6,
+      "p3_rel_dom": 2.6
+    },
+    "parity_diff": 0.0
+  },
+  "con_ffe": {
+    "blend_share": {
+      "core_pct": 41.5,
+      "hydro_pct": 58.5
+    },
+    "prior_shift_delta": -0.0049,
+    "oof_2025_2026": {
+      "n": 2906,
+      "auc": 0.841,
+      "pr_auc": 0.732,
+      "brier": 0.1437,
+      "mean_pred_pct": 30.97,
+      "obs_pct": 30.97,
+      "csi": 0.491,
+      "pod": 0.729,
+      "far": 0.4,
+      "hits": 656,
+      "fa": 437,
+      "miss": 244
+    },
+    "top_gain_pct": {
+      "xfer_any_logit": 31.4,
+      "xfer_ffe_logit": 8.9,
+      "centroid_lon": 8.8,
+      "centroid_lat": 7.0,
+      "dom_southwest": 6.8,
+      "elev_std_m": 4.3,
+      "elev_relief_m": 2.5,
+      "ffw_preexisting_count": 1.5,
+      "elev_max_m": 1.4,
+      "elev_mean_m": 1.4
+    },
+    "parity_diff": 0.0
+  },
+  "ffe": {
+    "blend_share": {
+      "core_pct": 5.6,
+      "hydro_pct": 94.4
+    },
+    "prior_shift_delta": 0.2724,
+    "oof_2025_2026": {
+      "n": 2906,
+      "auc": 0.883,
+      "pr_auc": 0.32,
+      "brier": 0.0254,
+      "mean_pred_pct": 3.13,
+      "obs_pct": 3.13,
+      "csi": 0.225,
+      "pod": 0.505,
+      "far": 0.711,
+      "hits": 46,
+      "fa": 113,
+      "miss": 45
+    },
+    "top_gain_pct": {
+      "ffw_preexisting_count": 25.2,
+      "tot_rel_dom": 4.9,
+      "ffw_prior_3h_count": 4.9,
+      "ratio_1h_3h": 4.3,
+      "p3_x_api": 3.9,
+      "p3_rel_dom": 2.7,
+      "excess_3h_x_ant3d": 2.6,
+      "has_preexisting_ffw": 2.4,
+      "centroid_lon": 2.2,
+      "elev_mean_m": 1.9
+    },
+    "parity_diff": 0.0
+  },
+  "sp_con_2526_oof": {
+    "auc": 0.829,
+    "csi": 0.488,
+    "pod": 0.699,
+    "far": 0.383,
+    "hits": 179,
+    "fa": 111,
+    "miss": 77
+  }
+}

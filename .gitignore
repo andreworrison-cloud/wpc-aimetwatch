@@ -1,0 +1,34 @@
+# Python & virtual environments
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.egg-info/
+
+# Local GRIB / HRRR / RRFS / CPC caches (re-downloaded or cached in CI)
+grib_cache/
+stage2_cache/
+models/
+
+# Exclude large benchmark archives & caches, EXCEPT required small LUTs & latest operational JSONs
+benchmark_results/*
+!benchmark_results/tle_grid_luts_v1.npz
+!benchmark_results/tle_hrrr_soil_lut_v1.npz
+!benchmark_results/ufvs_calibration_2021_2026.json
+!benchmark_results/ufvs_calibration_v5_2016_2026.json
+!benchmark_results/stage2_prod_2016_2026_summary.json
+!benchmark_results/ai_ero_latest.json
+!benchmark_results/tle_recommender_latest.json
+!benchmark_results/tle_verification_summary.json
+
+# Exclude local backup files & one-off patch scripts
+*.bak
+*.bak*
+apply_*.py
+fix_*.py
+upgrade_*.py
+check_*.py
+probe_*.py
+restore_*.py
+prepare_github_migration.py

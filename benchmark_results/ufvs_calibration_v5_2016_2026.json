@@ -1,0 +1,597 @@
+{
+  "years_all": [
+    2016,
+    2026
+  ],
+  "years_ibw": [
+    2021,
+    2026
+  ],
+  "domains": {
+    "West Coast": {
+      "n_11y": 704,
+      "n_ibw": 384,
+      "tier_medians_ibw": {
+        "NONE": {
+          "median_3hr_in": 0.89,
+          "n": 251
+        },
+        "BASE": {
+          "median_3hr_in": 1.44,
+          "n": 41
+        },
+        "CONSIDERABLE": {
+          "median_3hr_in": 1.12,
+          "n": 90
+        },
+        "EMERGENCY": {
+          "median_3hr_in": 1.0,
+          "n": 2
+        }
+      },
+      "opt_3hr_any_ffw_11y": {
+        "thresh": 0.75,
+        "csi": 0.328,
+        "pod": 0.782,
+        "far": 0.639
+      },
+      "opt_1hr_any_ffw_11y": {
+        "thresh": 0.5,
+        "csi": 0.355,
+        "pod": 0.709,
+        "far": 0.584
+      },
+      "opt_3hr_con_ffe_ibw": {
+        "thresh": 0.75,
+        "csi": 0.274,
+        "pod": 0.815,
+        "far": 0.708
+      },
+      "seasonal_ibw": {
+        "WARM": {
+          "n_ibw": 67,
+          "tier_medians_ibw": {
+            "NONE": {
+              "n": 36,
+              "median_3hr_in": 1.1
+            },
+            "BASE": {
+              "n": 14,
+              "median_3hr_in": 1.64
+            },
+            "CONSIDERABLE": {
+              "n": 17,
+              "median_3hr_in": 1.19
+            },
+            "EMERGENCY": {
+              "n": 0,
+              "median_3hr_in": null
+            }
+          }
+        },
+        "COOL": {
+          "n_ibw": 317,
+          "tier_medians_ibw": {
+            "NONE": {
+              "n": 215,
+              "median_3hr_in": 0.86
+            },
+            "BASE": {
+              "n": 27,
+              "median_3hr_in": 1.04
+            },
+            "CONSIDERABLE": {
+              "n": 73,
+              "median_3hr_in": 1.11
+            },
+            "EMERGENCY": {
+              "n": 2,
+              "median_3hr_in": 1.0
+            }
+          }
+        }
+      }
+    },
+    "Southwest": {
+      "n_11y": 1474,
+      "n_ibw": 1123,
+      "tier_medians_ibw": {
+        "NONE": {
+          "median_3hr_in": 1.11,
+          "n": 225
+        },
+        "BASE": {
+          "median_3hr_in": 1.42,
+          "n": 142
+        },
+        "CONSIDERABLE": {
+          "median_3hr_in": 1.63,
+          "n": 725
+        },
+        "EMERGENCY": {
+          "median_3hr_in": 1.79,
+          "n": 31
+        }
+      },
+      "opt_3hr_any_ffw_11y": {
+        "thresh": 0.75,
+        "csi": 0.798,
+        "pod": 0.966,
+        "far": 0.179
+      },
+      "opt_1hr_any_ffw_11y": {
+        "thresh": 0.5,
+        "csi": 0.798,
+        "pod": 0.972,
+        "far": 0.183
+      },
+      "opt_3hr_con_ffe_ibw": {
+        "thresh": 0.75,
+        "csi": 0.686,
+        "pod": 0.97,
+        "far": 0.299
+      },
+      "seasonal_ibw": {
+        "WARM": {
+          "n_ibw": 1006,
+          "tier_medians_ibw": {
+            "NONE": {
+              "n": 187,
+              "median_3hr_in": 1.16
+            },
+            "BASE": {
+              "n": 134,
+              "median_3hr_in": 1.42
+            },
+            "CONSIDERABLE": {
+              "n": 657,
+              "median_3hr_in": 1.67
+            },
+            "EMERGENCY": {
+              "n": 28,
+              "median_3hr_in": 1.75
+            }
+          }
+        },
+        "COOL": {
+          "n_ibw": 117,
+          "tier_medians_ibw": {
+            "NONE": {
+              "n": 38,
+              "median_3hr_in": 0.92
+            },
+            "BASE": {
+              "n": 8,
+              "median_3hr_in": 1.48
+            },
+            "CONSIDERABLE": {
+              "n": 68,
+              "median_3hr_in": 1.27
+            },
+            "EMERGENCY": {
+              "n": 3,
+              "median_3hr_in": 1.92
+            }
+          }
+        }
+      }
+    },
+    "Interior Mountain West": {
+      "n_11y": 168,
+      "n_ibw": 119,
+      "tier_medians_ibw": {
+        "NONE": {
+          "median_3hr_in": 1.6,
+          "n": 66
+        },
+        "BASE": {
+          "median_3hr_in": 1.69,
+          "n": 47
+        },
+        "CONSIDERABLE": {
+          "median_3hr_in": 1.81,
+          "n": 6
+        },
+        "EMERGENCY": null
+      },
+      "opt_3hr_any_ffw_11y": {
+        "thresh": 1.25,
+        "csi": 0.455,
+        "pod": 0.845,
+        "far": 0.504
+      },
+      "opt_1hr_any_ffw_11y": {
+        "thresh": 0.75,
+        "csi": 0.448,
+        "pod": 0.915,
+        "far": 0.532
+      },
+      "opt_3hr_con_ffe_ibw": {
+        "thresh": 2.0,
+        "csi": 0.079,
+        "pod": 0.5,
+        "far": 0.914
+      },
+      "seasonal_ibw": {
+        "WARM": {
+          "n_ibw": 116,
+          "tier_medians_ibw": {
+            "NONE": {
+              "n": 63,
+              "median_3hr_in": 1.58
+            },
+            "BASE": {
+              "n": 47,
+              "median_3hr_in": 1.69
+            },
+            "CONSIDERABLE": {
+              "n": 6,
+              "median_3hr_in": 1.81
+            },
+            "EMERGENCY": {
+              "n": 0,
+              "median_3hr_in": null
+            }
+          }
+        },
+        "COOL": {
+          "n_ibw": 3,
+          "tier_medians_ibw": {
+            "NONE": {
+              "n": 3,
+              "median_3hr_in": 2.07
+            },
+            "BASE": {
+              "n": 0,
+              "median_3hr_in": null
+            },
+            "CONSIDERABLE": {
+              "n": 0,
+              "median_3hr_in": null
+            },
+            "EMERGENCY": {
+              "n": 0,
+              "median_3hr_in": null
+            }
+          }
+        }
+      }
+    },
+    "Northern Plains": {
+      "n_11y": 2264,
+      "n_ibw": 1277,
+      "tier_medians_ibw": {
+        "NONE": {
+          "median_3hr_in": 1.98,
+          "n": 585
+        },
+        "BASE": {
+          "median_3hr_in": 2.43,
+          "n": 533
+        },
+        "CONSIDERABLE": {
+          "median_3hr_in": 3.05,
+          "n": 143
+        },
+        "EMERGENCY": {
+          "median_3hr_in": 3.23,
+          "n": 16
+        }
+      },
+      "opt_3hr_any_ffw_11y": {
+        "thresh": 1.25,
+        "csi": 0.575,
+        "pod": 0.948,
+        "far": 0.406
+      },
+      "opt_1hr_any_ffw_11y": {
+        "thresh": 0.5,
+        "csi": 0.568,
+        "pod": 0.988,
+        "far": 0.429
+      },
+      "opt_3hr_con_ffe_ibw": {
+        "thresh": 3.5,
+        "csi": 0.227,
+        "pod": 0.396,
+        "far": 0.654
+      },
+      "seasonal_ibw": {
+        "WARM": {
+          "n_ibw": 1121,
+          "tier_medians_ibw": {
+            "NONE": {
+              "n": 500,
+              "median_3hr_in": 2.01
+            },
+            "BASE": {
+              "n": 471,
+              "median_3hr_in": 2.51
+            },
+            "CONSIDERABLE": {
+              "n": 135,
+              "median_3hr_in": 3.05
+            },
+            "EMERGENCY": {
+              "n": 15,
+              "median_3hr_in": 3.4
+            }
+          }
+        },
+        "COOL": {
+          "n_ibw": 156,
+          "tier_medians_ibw": {
+            "NONE": {
+              "n": 85,
+              "median_3hr_in": 1.85
+            },
+            "BASE": {
+              "n": 62,
+              "median_3hr_in": 2.23
+            },
+            "CONSIDERABLE": {
+              "n": 8,
+              "median_3hr_in": 3.24
+            },
+            "EMERGENCY": {
+              "n": 1,
+              "median_3hr_in": 1.79
+            }
+          }
+        }
+      }
+    },
+    "Southern Plains": {
+      "n_11y": 3365,
+      "n_ibw": 2011,
+      "tier_medians_ibw": {
+        "NONE": {
+          "median_3hr_in": 1.85,
+          "n": 627
+        },
+        "BASE": {
+          "median_3hr_in": 2.41,
+          "n": 816
+        },
+        "CONSIDERABLE": {
+          "median_3hr_in": 2.64,
+          "n": 523
+        },
+        "EMERGENCY": {
+          "median_3hr_in": 3.32,
+          "n": 45
+        }
+      },
+      "opt_3hr_any_ffw_11y": {
+        "thresh": 1.0,
+        "csi": 0.689,
+        "pod": 0.98,
+        "far": 0.301
+      },
+      "opt_1hr_any_ffw_11y": {
+        "thresh": 0.25,
+        "csi": 0.682,
+        "pod": 0.999,
+        "far": 0.317
+      },
+      "opt_3hr_con_ffe_ibw": {
+        "thresh": 2.25,
+        "csi": 0.314,
+        "pod": 0.692,
+        "far": 0.635
+      },
+      "seasonal_ibw": {
+        "WARM": {
+          "n_ibw": 1383,
+          "tier_medians_ibw": {
+            "NONE": {
+              "n": 400,
+              "median_3hr_in": 1.77
+            },
+            "BASE": {
+              "n": 560,
+              "median_3hr_in": 2.35
+            },
+            "CONSIDERABLE": {
+              "n": 390,
+              "median_3hr_in": 2.61
+            },
+            "EMERGENCY": {
+              "n": 33,
+              "median_3hr_in": 3.04
+            }
+          }
+        },
+        "COOL": {
+          "n_ibw": 628,
+          "tier_medians_ibw": {
+            "NONE": {
+              "n": 227,
+              "median_3hr_in": 1.94
+            },
+            "BASE": {
+              "n": 256,
+              "median_3hr_in": 2.52
+            },
+            "CONSIDERABLE": {
+              "n": 133,
+              "median_3hr_in": 2.72
+            },
+            "EMERGENCY": {
+              "n": 12,
+              "median_3hr_in": 5.33
+            }
+          }
+        }
+      }
+    },
+    "Southeast": {
+      "n_11y": 2978,
+      "n_ibw": 1872,
+      "tier_medians_ibw": {
+        "NONE": {
+          "median_3hr_in": 1.64,
+          "n": 666
+        },
+        "BASE": {
+          "median_3hr_in": 1.97,
+          "n": 768
+        },
+        "CONSIDERABLE": {
+          "median_3hr_in": 2.27,
+          "n": 356
+        },
+        "EMERGENCY": {
+          "median_3hr_in": 3.3,
+          "n": 82
+        }
+      },
+      "opt_3hr_any_ffw_11y": {
+        "thresh": 0.75,
+        "csi": 0.62,
+        "pod": 0.979,
+        "far": 0.371
+      },
+      "opt_1hr_any_ffw_11y": {
+        "thresh": 0.5,
+        "csi": 0.616,
+        "pod": 0.967,
+        "far": 0.371
+      },
+      "opt_3hr_con_ffe_ibw": {
+        "thresh": 1.75,
+        "csi": 0.271,
+        "pod": 0.744,
+        "far": 0.702
+      },
+      "seasonal_ibw": {
+        "WARM": {
+          "n_ibw": 1309,
+          "tier_medians_ibw": {
+            "NONE": {
+              "n": 444,
+              "median_3hr_in": 1.58
+            },
+            "BASE": {
+              "n": 553,
+              "median_3hr_in": 1.89
+            },
+            "CONSIDERABLE": {
+              "n": 255,
+              "median_3hr_in": 2.21
+            },
+            "EMERGENCY": {
+              "n": 57,
+              "median_3hr_in": 2.93
+            }
+          }
+        },
+        "COOL": {
+          "n_ibw": 563,
+          "tier_medians_ibw": {
+            "NONE": {
+              "n": 222,
+              "median_3hr_in": 1.86
+            },
+            "BASE": {
+              "n": 215,
+              "median_3hr_in": 2.21
+            },
+            "CONSIDERABLE": {
+              "n": 101,
+              "median_3hr_in": 2.63
+            },
+            "EMERGENCY": {
+              "n": 25,
+              "median_3hr_in": 3.91
+            }
+          }
+        }
+      }
+    },
+    "Northeast": {
+      "n_11y": 1474,
+      "n_ibw": 912,
+      "tier_medians_ibw": {
+        "NONE": {
+          "median_3hr_in": 1.06,
+          "n": 274
+        },
+        "BASE": {
+          "median_3hr_in": 1.49,
+          "n": 387
+        },
+        "CONSIDERABLE": {
+          "median_3hr_in": 1.96,
+          "n": 222
+        },
+        "EMERGENCY": {
+          "median_3hr_in": 2.33,
+          "n": 29
+        }
+      },
+      "opt_3hr_any_ffw_11y": {
+        "thresh": 0.75,
+        "csi": 0.698,
+        "pod": 0.954,
+        "far": 0.278
+      },
+      "opt_1hr_any_ffw_11y": {
+        "thresh": 0.5,
+        "csi": 0.702,
+        "pod": 0.951,
+        "far": 0.272
+      },
+      "opt_3hr_con_ffe_ibw": {
+        "thresh": 1.5,
+        "csi": 0.369,
+        "pod": 0.745,
+        "far": 0.578
+      },
+      "seasonal_ibw": {
+        "WARM": {
+          "n_ibw": 803,
+          "tier_medians_ibw": {
+            "NONE": {
+              "n": 208,
+              "median_3hr_in": 1.1
+            },
+            "BASE": {
+              "n": 357,
+              "median_3hr_in": 1.51
+            },
+            "CONSIDERABLE": {
+              "n": 213,
+              "median_3hr_in": 1.96
+            },
+            "EMERGENCY": {
+              "n": 25,
+              "median_3hr_in": 2.56
+            }
+          }
+        },
+        "COOL": {
+          "n_ibw": 109,
+          "tier_medians_ibw": {
+            "NONE": {
+              "n": 66,
+              "median_3hr_in": 0.96
+            },
+            "BASE": {
+              "n": 30,
+              "median_3hr_in": 1.29
+            },
+            "CONSIDERABLE": {
+              "n": 9,
+              "median_3hr_in": 1.32
+            },
+            "EMERGENCY": {
+              "n": 4,
+              "median_3hr_in": 1.15
+            }
+          }
+        }
+      }
+    }
+  }
+}
