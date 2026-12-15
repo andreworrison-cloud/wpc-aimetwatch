@@ -628,6 +628,28 @@ HTML_PAGE = r"""<!DOCTYPE html>
   window.__STATIC_MODE__ = true;
   window.__IS_STATIC_MODE__ = true;
 
+  // Hide manual Refresh / Verify Now buttons on GitHub Pages only (kept intact on local server)
+  const st = document.createElement("style");
+  st.id = "gh-pages-hide-manual-btns";
+  st.textContent = "#tleRefreshBtn, #eroRefreshBtn, .gh-static-hidden { display: none !important; }";
+  (document.head || document.documentElement).appendChild(st);
+
+  function hideStaticManualButtons(root) {
+    (root || document).querySelectorAll("button").forEach(function(btn) {
+      const id = btn.id || "";
+      const raw = (btn.textContent || "").replace(/\s+/g, " ").trim();
+      const clean = raw.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, "").trim();
+      if (
+        id === "tleRefreshBtn" ||
+        id === "eroRefreshBtn" ||
+        /^(Refresh(\s+(TLE|ERO|Now|Live|Data))?|Verify\s+Now)$/i.test(clean)
+      ) {
+        btn.classList.add("gh-static-hidden");
+        btn.style.setProperty("display", "none", "important");
+      }
+    });
+  }
+
   const rawFetch = window.fetch.bind(window);
 
   function resolveStaticSpec(urlStr) {
@@ -702,6 +724,24 @@ HTML_PAGE = r"""<!DOCTYPE html>
     if (pill) {
       pill.textContent = "GH PAGES SNAPSHOT";
       pill.className = "mode-pill static";
+    }
+    hideStaticManualButtons(document);
+    if (typeof MutationObserver !== "undefined" && document.body) {
+      new MutationObserver(function(muts) {
+        for (let i = 0; i < muts.length; i++) {
+          const added = muts[i].addedNodes;
+          for (let j = 0; j < added.length; j++) {
+            const n = added[j];
+            if (n && n.nodeType === 1) {
+              if (n.tagName === "BUTTON") {
+                hideStaticManualButtons(n.parentNode || document);
+              } else if (n.querySelector && n.querySelector("button")) {
+                hideStaticManualButtons(n);
+              }
+            }
+          }
+        }
+      }).observe(document.body, { childList: true, subtree: true });
     }
   });
 })();
