@@ -614,6 +614,99 @@ def load_benchmark_geojson(filename: str) -> Dict[str, Any]:
 HTML_PAGE = r"""<!DOCTYPE html>
 <html lang="en">
 <head>
+<!-- EARLY_GH_PAGES_ROUTER_START -->
+<script>
+(function() {
+  const isStatic = Boolean(
+    window.__STATIC_MODE__ ||
+    window.__IS_STATIC_MODE__ ||
+    location.hostname.endsWith("github.io") ||
+    location.protocol === "file:"
+  );
+  if (!isStatic || window.__EARLY_STATIC_FETCH__) return;
+  window.__EARLY_STATIC_FETCH__ = true;
+  window.__STATIC_MODE__ = true;
+  window.__IS_STATIC_MODE__ = true;
+
+  const rawFetch = window.fetch.bind(window);
+
+  function resolveStaticSpec(urlStr) {
+    let p = String(urlStr || "").split("?")[0];
+    try {
+      if (p.startsWith("http://") || p.startsWith("https://")) {
+        const u = new URL(p);
+        if (u.origin !== location.origin) return null;
+        p = u.pathname;
+      }
+    } catch (_e) {}
+
+    if (p.includes("/api/tle_verification")) {
+      return { path: "./data/tle_verification_summary.json", wrapState: false };
+    }
+    if (p.includes("/api/tle")) {
+      return { path: "./data/tle_latest.json", wrapState: true };
+    }
+    if (p.includes("/api/ai_ero")) {
+      return { path: "./data/ai_ero_latest.json", wrapState: true };
+    }
+    if (p.includes("/api/live_layers")) {
+      return { path: "./data/live_layers_snapshot.json", wrapState: false };
+    }
+    const bmSub = p.indexOf("/api/benchmarks/");
+    if (bmSub !== -1) {
+      return { path: "./data/benchmarks/" + p.slice(bmSub + "/api/benchmarks/".length), wrapState: false };
+    }
+    if (p.endsWith("/api/benchmarks")) {
+      return { path: "./data/benchmarks_index.json", wrapState: false };
+    }
+    return null;
+  }
+
+  window.fetch = async function(input, init) {
+    const urlStr = typeof input === "string" ? input : (input && input.url ? input.url : "");
+    const spec = resolveStaticSpec(urlStr);
+    if (!spec) {
+      if (urlStr.includes("/api/evaluate") || urlStr.includes("/api/ml_predict")) {
+        return new Response(JSON.stringify({
+          error: "Interactive polygon evaluation & ML What-If require the local Python server (metwatch_web.py)."
+        }), { status: 400, headers: { "Content-Type": "application/json" } });
+      }
+      return rawFetch(input, init);
+    }
+
+    const sep = spec.path.includes("?") ? "&" : "?";
+    const resp = await rawFetch(spec.path + sep + "_ts=" + Date.now(), { cache: "no-store" });
+    const ctype = (resp.headers && resp.headers.get("content-type")) || "";
+    if (!resp.ok || ctype.includes("text/html")) {
+      return new Response(JSON.stringify({
+        error: "Snapshot not found (" + resp.status + "): " + spec.path,
+        running: false,
+        static_snapshot: true,
+        payload: null,
+        features: []
+      }), { status: 200, headers: { "Content-Type": "application/json" } });
+    }
+    if (!spec.wrapState) return resp;
+    const data = await resp.json();
+    const wrapped = (data && Object.prototype.hasOwnProperty.call(data, "payload"))
+      ? data
+      : { running: false, static_snapshot: true, payload: data };
+    return new Response(JSON.stringify(wrapped), {
+      status: 200,
+      headers: { "Content-Type": "application/json" }
+    });
+  };
+
+  document.addEventListener("DOMContentLoaded", function() {
+    const pill = document.getElementById("runtimeModePill");
+    if (pill) {
+      pill.textContent = "GH PAGES SNAPSHOT";
+      pill.className = "mode-pill static";
+    }
+  });
+})();
+</script>
+<!-- EARLY_GH_PAGES_ROUTER_END -->
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>WPC MetWatch AI Flash Flood Co-Pilot</title>
