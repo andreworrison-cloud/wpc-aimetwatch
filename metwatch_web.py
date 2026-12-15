@@ -23,10 +23,16 @@ from pathlib import Path
 from typing import Any, Dict, List, Tuple
 
 import numpy as np
-import obstore
+try:
+    import obstore
+except ImportError:
+    obstore = None
 import requests
 import xarray as xr
-import zarr
+try:
+    import zarr
+except ImportError:
+    zarr = None
 from shapely.geometry import Point, Polygon, mapping, shape
 
 HOST = "127.0.0.1"
@@ -1967,7 +1973,8 @@ async function refreshLiveLayers() {
   [radarLayer, mrms1hLayer, mrms24hLayer].forEach(l => l.setParams({ _t: t }, false));
   try {
     const resp = await fetch("/api/live_layers");
-    let d = await resp.json();
+    const ctype = (resp.headers && resp.headers.get("content-type")) || "";
+    let d = (resp.ok && !ctype.includes("text/html")) ? await resp.json() : {};
     if (window.__IS_STATIC_MODE__ || window.__STATIC_MODE__ || location.hostname.endsWith("github.io")) {
       d = await _fetchBrowserDirectLiveOverlays(d);
     }
@@ -2647,9 +2654,13 @@ function renderReplayLayer(fitMap = false) {
   }
 }
 
-// Initial boot in Live MetWatch mode
+// Initial boot in Live MetWatch mode (deferred so static fetch router at bottom is active first)
 syncLiveVisibility();
-refreshLiveLayers();
+if (document.readyState === "loading") {
+  document.addEventListener("DOMContentLoaded", () => refreshLiveLayers());
+} else {
+  setTimeout(() => refreshLiveLayers(), 0);
+}
 
 // =========================================================================
 // HOURLY 12-MEMBER TLE MPD RECOMMENDER (6-HRRR + 6-RRFS) & REPLAY BADGE
