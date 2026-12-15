@@ -1,17 +1,18 @@
 """
 export_gh_pages.py -- Packages WPC MetWatch + Days 1-5 AI ERO + Replay for GitHub Pages (docs/)
-Flags:
-  (default)     Full export (HTML, AI ERO, TLE, Verification, Live Layers D1-D5, Replay benchmarks if present locally)
-  --live-only   Ultra-fast refresh of docs/data/live_layers_snapshot.json only (used by 15-min live workflow)
-  --no-replay   Refreshes HTML + live/TLE/ERO data while preserving existing docs/data/benchmarks/ (used on GitHub Actions)
+--live-only runs completely standalone using only `requests` + stdlib (safe for fast CI runners).
 """
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
+from typing import Any, Dict
 
 ROOT = Path(__file__).resolve().parent
 BENCH_DIR = ROOT / "benchmark_results"
@@ -19,17 +20,132 @@ DOCS_DIR = ROOT / "docs"
 DATA_DIR = DOCS_DIR / "data"
 BENCH_OUT = DATA_DIR / "benchmarks"
 
+WPC_DASHBOARD_URL = "https://andreworrison-cloud.github.io/wpc-hydro-dashboard/wpc_data.geojson"
+WPC_MAPSERVER_BASE = "https://mapservices.weather.noaa.gov/vector/rest/services/hazards/wpc_precip_hazards/MapServer"
+NWS_ALERTS_URL = (
+    "https://api.weather.gov/alerts/active?status=actual&event="
+    "Flash%20Flood%20Warning,Flood%20Warning,Flood%20Advisory,Flood%20Watch,Flash%20Flood%20Watch"
+)
+HEADERS = {
+    "User-Agent": "WPC-AIMetWatch-Pilot/1.0 (github.com/andreworrison-cloud/wpc-aimetwatch)",
+    "Accept": "application/geo+json, application/json",
+}
+
 
 def export_live_snapshot() -> None:
-    import metwatch_web as mw
+    import requests
+
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    live = mw.fetch_live_national_layers()
-    live["snapshot_exported_utc"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
     p_live = DATA_DIR / "live_layers_snapshot.json"
-    p_live.write_text(json.dumps(live), encoding="utf-8")
-    n_ero = sum(len((v or {}).get("features", [])) for v in (live.get("ero_days") or {}).values())
-    n_mpd = len((live.get("mpd_active") or {}).get("features", []))
-    n_alt = len((live.get("hydro_alerts") or {}).get("features", []))
+    prev: Dict[str, Any] = {}
+    if p_live.exists():
+        try:
+            prev = json.loads(p_live.read_text(encoding="utf-8"))
+        except Exception:
+            prev = {}
+
+    now_utc = datetime.now(timezone.utc)
+    out: Dict[str, Any] = {
+        "updated_utc": now_utc.strftime("%b %d, %H%MZ"),
+        "snapshot_exported_utc": now_utc.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "ero_day1": prev.get("ero_day1", {"type": "FeatureCollection", "features": []}),
+        "ero_days": prev.get("ero_days", {str(d): {"type": "FeatureCollection", "features": []} for d in range(1, 6)}),
+        "mpd_active": prev.get("mpd_active", {"type": "FeatureCollection", "features": []}),
+        "hydro_alerts": prev.get("hydro_alerts", {"type": "FeatureCollection", "features": []}),
+    }
+
+    sess = requests.Session()
+    sess.headers.update(HEADERS)
+
+    # 1. Active WPC MPDs + Day 1 ERO from WPC Dashboard GeoJSON (if URL present)
+    if WPC_DASHBOARD_URL.startswith("http"):
+        try:
+            r = sess.get(f"{WPC_DASHBOARD_URL}?t={int(time.time())}", timeout=15)
+            if r.ok:
+                feats = r.json().get("features", [])
+                ero_feats = [f for f in feats if (f.get("properties") or {}).get("dataType") == "ERO"]
+                mpd_feats = []
+                for f in feats:
+                    p = f.get("properties") or {}
+                    if p.get("dataType") != "MPD":
+                        continue
+                    vend = p.get("valid_end_utc")
+                    if vend:
+                        try:
+                            if datetime.fromisoformat(vend.replace("Z", "+00:00")) <= now_utc:
+                                continue
+                        except Exception:
+                            pass
+                    mpd_feats.append(f)
+                out["mpd_active"] = {"type": "FeatureCollection", "features": mpd_feats}
+                if ero_feats:
+                    out["ero_day1"] = {"type": "FeatureCollection", "features": ero_feats}
+        except Exception as exc:
+            print(f"  [WARN] WPC dashboard fetch skipped: {exc}")
+
+    # 2. Official WPC Days 1-5 ERO (MapServer layers 0..4)
+    def _pull_ero_day(day_num: int):
+        lyr = day_num - 1
+        try:
+            r = sess.get(
+                f"{WPC_MAPSERVER_BASE}/{lyr}/query",
+                params={
+                    "where": "1=1",
+                    "outFields": "outlook,valid_time,issue_time,start_time,end_time",
+                    "outSR": "4326",
+                    "f": "geojson",
+                    "t": int(time.time()),
+                },
+                timeout=15,
+            )
+            if r.ok:
+                gj = r.json()
+                if isinstance(gj, dict) and isinstance(gj.get("features"), list):
+                    return day_num, gj
+        except Exception:
+            pass
+        return day_num, None
+
+    ero_days: Dict[str, Any] = {str(d): {"type": "FeatureCollection", "features": []} for d in range(1, 6)}
+    with ThreadPoolExecutor(max_workers=5) as ex:
+        for dnum, gj in ex.map(_pull_ero_day, range(1, 6)):
+            if gj is not None:
+                ero_days[str(dnum)] = gj
+    out["ero_days"] = ero_days
+    if ero_days["1"].get("features"):
+        out["ero_day1"] = ero_days["1"]
+
+    # 3. Active NWS Hydro Alerts via api.weather.gov (CORS & runner friendly)
+    try:
+        r_nws = sess.get(NWS_ALERTS_URL, timeout=18)
+        if r_nws.ok:
+            raw_feats = r_nws.json().get("features", [])
+            norm_feats = []
+            for f in raw_feats:
+                if not f or not f.get("geometry"):
+                    continue
+                p = f.get("properties") or {}
+                ev = p.get("event") or p.get("prod_type")
+                if not ev:
+                    continue
+                norm_feats.append({
+                    "type": "Feature",
+                    "geometry": f["geometry"],
+                    "properties": {
+                        "prod_type": ev,
+                        "wfo": re.sub(r"^NWS\s+", "", str(p.get("senderName") or p.get("wfo") or "NWS"), flags=re.I),
+                        "expiration": p.get("expires") or p.get("expiration") or "",
+                        "url": p.get("@id") or p.get("url") or "",
+                    },
+                })
+            out["hydro_alerts"] = {"type": "FeatureCollection", "features": norm_feats}
+    except Exception as exc:
+        print(f"  [WARN] NWS hydro alerts fetch skipped: {exc}")
+
+    p_live.write_text(json.dumps(out), encoding="utf-8")
+    n_ero = sum(len((v or {}).get("features", [])) for v in (out.get("ero_days") or {}).values())
+    n_mpd = len((out.get("mpd_active") or {}).get("features", []))
+    n_alt = len((out.get("hydro_alerts") or {}).get("features", []))
     print(f"  [OK] live_layers_snapshot.json ({p_live.stat().st_size / 1024:.1f} KB | ERO={n_ero} MPD={n_mpd} Alerts={n_alt})")
 
 
@@ -41,40 +157,36 @@ def export_all(max_bench_mb: float = 18.0, skip_replay: bool = False) -> None:
     BENCH_OUT.mkdir(parents=True, exist_ok=True)
     (DOCS_DIR / ".nojekyll").write_text("", encoding="utf-8")
 
-    # 1. Extract HTML_PAGE with static mode enabled
     html = mw.HTML_PAGE
-    inject_flag = "<script>window.__STATIC_MODE__ = true;</script>\n</head>"
-    if "</head>" in html and "window.__STATIC_MODE__ = true" not in html:
-        html = html.replace("</head>", inject_flag, 1)
+    # Inject BOTH static flags right after <head> so they execute before every script
+    flag_tag = "<script>window.__STATIC_MODE__ = true; window.__IS_STATIC_MODE__ = true;</script>"
+    html = re.sub(r"<script>\s*window\.__STATIC_MODE__\s*=\s*true;\s*</script>\s*", "", html)
+    if "window.__IS_STATIC_MODE__ = true" not in html:
+        html = re.sub(r"(<head[^>]*>)", r"\1\n" + flag_tag, html, count=1, flags=re.I)
     (DOCS_DIR / "index.html").write_text(html, encoding="utf-8")
     print(f"  [OK] docs/index.html ({len(html) / 1024:.1f} KB)")
 
-    # 2. Export Days 1-5 AI ERO payload
     ero_src = BENCH_DIR / "ai_ero_latest.json"
     if ero_src.exists():
         shutil.copy2(ero_src, DATA_DIR / "ai_ero_latest.json")
         print(f"  [OK] ai_ero_latest.json ({ero_src.stat().st_size / 1024:.1f} KB)")
 
-    # 3. Export latest 12-Member TLE payload
     tle_payload = mw._load_tle_from_disk()
     if tle_payload:
         p_tle = DATA_DIR / "tle_latest.json"
         p_tle.write_text(json.dumps(tle_payload), encoding="utf-8")
         print(f"  [OK] tle_latest.json ({p_tle.stat().st_size / 1024:.1f} KB)")
 
-    # 4. Export FF.W Verification Scorecard
     verif_src = BENCH_DIR / "tle_verification_summary.json"
     if verif_src.exists():
         shutil.copy2(verif_src, DATA_DIR / "tle_verification_summary.json")
         print(f"  [OK] tle_verification_summary.json ({verif_src.stat().st_size / 1024:.1f} KB)")
 
-    # 5. Live NWS / WPC Days 1-5 ERO / Active MPD Snapshot
     try:
         export_live_snapshot()
     except Exception as exc:
-        print(f"  [WARN] Could not snapshot live NWS/WPC layers: {exc}")
+        print(f"  [WARN] Live snapshot warning: {exc}")
 
-    # 6. Export Replay Benchmarks (preserves existing docs/data/benchmarks when run on CI)
     if not skip_replay:
         bfiles = mw.list_benchmark_files()
         if bfiles:
@@ -84,24 +196,17 @@ def export_all(max_bench_mb: float = 18.0, skip_replay: bool = False) -> None:
                 if not fname:
                     continue
                 src_p = BENCH_DIR / fname
-                if not src_p.exists():
-                    continue
-                size_mb = src_p.stat().st_size / (1024.0 * 1024.0)
-                if size_mb > max_bench_mb:
-                    print(f"  [SKIP] {fname} ({size_mb:.1f} MB > {max_bench_mb:.0f} MB)")
+                if not src_p.exists() or (src_p.stat().st_size / (1024.0 * 1024.0)) > max_bench_mb:
                     continue
                 try:
                     gj = mw.enrich_replay_geojson_with_stage2(mw.load_benchmark_geojson(fname))
-                    out_p = BENCH_OUT / fname
-                    out_p.write_text(json.dumps(gj), encoding="utf-8")
+                    (BENCH_OUT / fname).write_text(json.dumps(gj), encoding="utf-8")
                     exported_index.append(entry)
                 except Exception as exc:
                     print(f"  [WARN] Skipping {fname}: {exc}")
             if exported_index:
                 (DATA_DIR / "benchmarks_index.json").write_text(json.dumps(exported_index, indent=2), encoding="utf-8")
-                print(f"  [OK] Exported {len(exported_index)} replay benchmark GeoJSONs to docs/data/benchmarks/")
-        else:
-            print("  [INFO] No local source benchmark GeoJSONs found; preserving existing docs/data/benchmarks/.")
+                print(f"  [OK] Exported {len(exported_index)} replay files.")
 
     total_mb = sum(p.stat().st_size for p in DOCS_DIR.rglob("*") if p.is_file()) / (1024.0 * 1024.0)
     print(f"\n[DONE] GitHub Pages bundle ready at {DOCS_DIR} ({total_mb:.2f} MB total).")

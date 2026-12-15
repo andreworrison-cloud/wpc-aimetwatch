@@ -211,7 +211,6 @@ details.adv-drawer > summary::-webkit-details-marker { display:none; }
 .v-miss { color:#f87171; font-weight:700; }
 #mpdDraftBox { width:100%; min-height:220px; margin-top:6px; background:#07111b; color:#d8ecf8; border:1px solid #23415c; border-radius:4px; padding:7px; font-family:Consolas,monospace; font-size:10.2px; line-height:1.35; resize:vertical; display:none; box-sizing:border-box; }
 </style>
-<script>window.__STATIC_MODE__ = true;</script>
 </head>
 <body>
   <div id="sidebar">
@@ -1362,7 +1361,7 @@ async function refreshLiveLayers() {
   try {
     const resp = await fetch("/api/live_layers");
     let d = await resp.json();
-    if (window.__IS_STATIC_MODE__) {
+    if (window.__IS_STATIC_MODE__ || window.__STATIC_MODE__ || location.hostname.endsWith("github.io")) {
       d = await _fetchBrowserDirectLiveOverlays(d);
     }
     if (d.ero_days) {
@@ -2672,7 +2671,7 @@ async function copyMpdDraft() {
       }
       return origFetch(input, init);
     }
-    if (window.__IS_STATIC_MODE__) {
+    if (window.__IS_STATIC_MODE__ || window.__STATIC_MODE__ || location.hostname.endsWith("github.io")) {
       _markStaticUI();
       return _serveStatic(spec);
     }

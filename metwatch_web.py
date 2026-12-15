@@ -1968,7 +1968,7 @@ async function refreshLiveLayers() {
   try {
     const resp = await fetch("/api/live_layers");
     let d = await resp.json();
-    if (window.__IS_STATIC_MODE__) {
+    if (window.__IS_STATIC_MODE__ || window.__STATIC_MODE__ || location.hostname.endsWith("github.io")) {
       d = await _fetchBrowserDirectLiveOverlays(d);
     }
     if (d.ero_days) {
@@ -3278,7 +3278,7 @@ async function copyMpdDraft() {
       }
       return origFetch(input, init);
     }
-    if (window.__IS_STATIC_MODE__) {
+    if (window.__IS_STATIC_MODE__ || window.__STATIC_MODE__ || location.hostname.endsWith("github.io")) {
       _markStaticUI();
       return _serveStatic(spec);
     }

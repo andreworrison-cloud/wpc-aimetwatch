@@ -7,21 +7,29 @@ on:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 concurrency:
   group: wpc-aimetwatch-pages-publish
   cancel-in-progress: false
 
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+
 jobs:
   update-ai-ero:
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Python 3.11
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v6
         with:
           python-version: "3.11"
           cache: "pip"
@@ -33,7 +41,7 @@ jobs:
           pip install -q -r requirements.txt
 
       - name: Restore AI ERO GRIB cache
-        uses: actions/cache@v4
+        uses: actions/cache@v5
         with:
           path: grib_cache/ai_ero
           key: ai-ero-cache-${{ github.run_id }}
@@ -52,8 +60,20 @@ jobs:
           git add docs/index.html docs/data/ai_ero_latest.json docs/data/live_layers_snapshot.json benchmark_results/ai_ero_latest.json || true
           if git diff --cached --quiet; then
             echo "No AI ERO changes to commit."
-            exit 0
+          else
+            git commit -m "3-Hourly Days 1-5 AI ERO update ($(date -u '+%Y-%m-%d %H:%MZ')) [skip ci]"
+            git pull --rebase origin main
+            git push origin main
           fi
-          git commit -m "3-Hourly Days 1-5 AI ERO update ($(date -u '+%Y-%m-%d %H:%MZ')) [skip ci]"
-          git pull --rebase origin main
-          git push origin main
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload docs artifact
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: ./docs
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

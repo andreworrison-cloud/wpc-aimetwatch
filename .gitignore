@@ -9,7 +9,10 @@ __pycache__/
 # Local GRIB / HRRR / RRFS / CPC caches (re-downloaded or cached in CI)
 grib_cache/
 stage2_cache/
-models/
+models/*
+!models/stage2_prod_any_ffw.joblib
+!models/stage2_prod_con_ffe.joblib
+!models/stage2_prod_ffe.joblib
 
 # Exclude large benchmark archives & caches, EXCEPT required small LUTs & latest operational JSONs
 benchmark_results/*

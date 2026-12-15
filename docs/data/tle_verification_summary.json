@@ -1,8 +1,8 @@
 {
-  "checked_utc": "2026-12-15T19:05:50Z",
-  "archived_scans": 34,
-  "completed_candidates": 60,
-  "pending_candidates": 7,
+  "checked_utc": "2026-12-15T20:05:47Z",
+  "archived_scans": 35,
+  "completed_candidates": 62,
+  "pending_candidates": 5,
   "retry_windows": 0,
   "tier_stats": {
     "ISSUE_HIGH": {
@@ -25,15 +25,15 @@
     },
     "MONITOR_LOW": {
       "hits": 3,
-      "total": 38,
-      "hit_rate_pct": 7.9,
-      "mean_pred_pct": 27.2
+      "total": 40,
+      "hit_rate_pct": 7.5,
+      "mean_pred_pct": 26.9
     },
     "ALL": {
       "hits": 20,
-      "total": 60,
-      "hit_rate_pct": 33.3,
-      "mean_pred_pct": 44.3
+      "total": 62,
+      "hit_rate_pct": 32.3,
+      "mean_pred_pct": 43.6
     }
   },
   "conus_ffw_pod": {
@@ -1345,6 +1345,28 @@
       "hit_ffe": false
     },
     {
+      "base_hour_utc": "2026-12-15T08:00Z",
+      "window_id": "PRE_STAGE_6_12H",
+      "window_kind": "6-12h",
+      "valid_window": "14:00-20:00",
+      "domain": "Southeast",
+      "centroid": [
+        26.08,
+        -81.29
+      ],
+      "rec_tier": "MONITOR_LOW",
+      "pred_any_pct": 20.9,
+      "pred_con_pct": 6.7,
+      "pred_ffe_pct": 1.9,
+      "obs_any_ffw": 0,
+      "obs_con_ffw": 0,
+      "obs_ffe": 0,
+      "matched_wfos": [],
+      "hit_any": false,
+      "hit_con": false,
+      "hit_ffe": false
+    },
+    {
       "base_hour_utc": "2026-12-15T09:00Z",
       "window_id": "ACT_NOW_0_6H",
       "window_kind": "0-6h",
@@ -1453,10 +1475,32 @@
       "hit_any": false,
       "hit_con": false,
       "hit_ffe": false
+    },
+    {
+      "base_hour_utc": "2026-12-15T14:00Z",
+      "window_id": "ACT_NOW_0_6H",
+      "window_kind": "0-6h",
+      "valid_window": "14:00-20:00",
+      "domain": "Southeast",
+      "centroid": [
+        26.14,
+        -81.67
+      ],
+      "rec_tier": "MONITOR_LOW",
+      "pred_any_pct": 21.5,
+      "pred_con_pct": 7.4,
+      "pred_ffe_pct": 1.7,
+      "obs_any_ffw": 0,
+      "obs_con_ffw": 0,
+      "obs_ffe": 0,
+      "matched_wfos": [],
+      "hit_any": false,
+      "hit_con": false,
+      "hit_ffe": false
     }
   ],
-  "any_ffw_hit_rate_pct": 33.3,
+  "any_ffw_hit_rate_pct": 32.3,
   "con_ffw_hit_rate_pct": 0.0,
   "ffe_hit_rate_pct": 0.0,
-  "brier_any_ffw": 0.1396
+  "brier_any_ffw": 0.1366
 }
