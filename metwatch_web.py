@@ -635,7 +635,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
   (document.head || document.documentElement).appendChild(st);
 
   function hideStaticManualButtons(root) {
-    (root || document).querySelectorAll("button").forEach(function(btn) {
+    const scope = root || document;
+    scope.querySelectorAll("button").forEach(function(btn) {
       const id = btn.id || "";
       const raw = (btn.textContent || "").replace(/\s+/g, " ").trim();
       const clean = raw.replace(/^[^A-Za-z0-9]+|[^A-Za-z0-9]+$/g, "").trim();
@@ -647,8 +648,58 @@ HTML_PAGE = r"""<!DOCTYPE html>
         btn.classList.add("gh-static-hidden");
         btn.style.setProperty("display", "none", "important");
       }
+      const oc = btn.getAttribute("onclick") || "";
+      if (
+        !btn.dataset.localOnlyApplied && (
+          id === "drawBtn" ||
+          oc.includes("evaluateLatLon") ||
+          oc.includes("toggleDrawMode") ||
+          oc.includes("evaluateCurrent") ||
+          oc.includes("runMlWhatIf") ||
+          oc.includes("applyUfvsPreset")
+        )
+      ) {
+        btn.dataset.localOnlyApplied = "1";
+        btn.disabled = true;
+        btn.setAttribute("aria-disabled", "true");
+        btn.style.opacity = "0.42";
+        btn.style.cursor = "not-allowed";
+        btn.style.filter = "grayscale(0.35)";
+        btn.title = "Local Server Only ? run python metwatch_web.py for interactive evaluation & What-If tools.";
+      }
+    });
+
+    const ll = document.getElementById("latlonInput");
+    if (ll && !ll.dataset.localOnlyApplied) {
+      ll.dataset.localOnlyApplied = "1";
+      ll.disabled = true;
+      ll.style.opacity = "0.48";
+      ll.style.cursor = "not-allowed";
+      ll.placeholder = "Local Server Only ? run python metwatch_web.py to evaluate custom LAT...LON polygons.";
+      ll.title = "Local Server Only ? GitHub Pages serves static snapshots only.";
+      const card = ll.closest(".card");
+      const h2 = card ? card.querySelector("h2") : null;
+      if (h2 && !h2.querySelector(".gh-local-only-pill")) {
+        const badge = document.createElement("span");
+        badge.className = "gh-local-only-pill";
+        badge.textContent = "Local Server Only";
+        badge.style.cssText = "float:right;font-size:9px;font-weight:700;padding:1px 6px;border-radius:4px;background:rgba(255,212,59,0.14);border:1px solid rgba(255,212,59,0.42);color:#ffd43b;letter-spacing:0.3px;text-transform:uppercase;";
+        h2.appendChild(badge);
+      }
+    }
+
+    ["mlP1", "mlP3", "mlTot", "mlF1", "mlDur", "mlPre"].forEach(function(iid) {
+      const inp = document.getElementById(iid);
+      if (inp && !inp.dataset.localOnlyApplied) {
+        inp.dataset.localOnlyApplied = "1";
+        inp.disabled = true;
+        inp.style.opacity = "0.45";
+        inp.style.cursor = "not-allowed";
+        inp.title = "Local Server Only ? interactive What-If scoring requires python metwatch_web.py.";
+      }
     });
   }
+  window.__applyStaticLocalOnlyUI = hideStaticManualButtons;
 
   const rawFetch = window.fetch.bind(window);
 
@@ -2252,13 +2303,14 @@ function renderMlCard(ml, actFfw, actMpd) {
   if (drvEl) {
     const drv = (ml.shap_drivers && ml.shap_drivers.primary) ? ml.shap_drivers.primary : [];
     if (drv.length) {
+      const _esc = s => String(s ?? "").replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/'/g, "&#39;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
       drvEl.innerHTML = drv.map(d => {
         const pos = Number(d.delta_pct) >= 0;
         const bg = pos ? "rgba(248,81,73,0.16)" : "rgba(56,139,253,0.16)";
         const bd = pos ? "rgba(248,81,73,0.45)" : "rgba(56,139,253,0.45)";
         const fg = pos ? "#ff9b96" : "#8cc8ff";
         const sgn = pos ? "+" : "";
-        return `<span title="${d.detail || d.label}" style="display:inline-block;margin:1px 0 1px 4px;padding:1px 5px;border-radius:4px;background:${bg};border:1px solid ${bd};color:${fg};font-weight:600;">${sgn}${Number(d.delta_pct).toFixed(0)}% ${d.label}</span>`;
+        return `<span title="${_esc(d.detail || d.label)}" style="display:inline-block;margin:1px 0 1px 4px;padding:1px 5px;border-radius:4px;background:${bg};border:1px solid ${bd};color:${fg};font-weight:600;">${sgn}${Number(d.delta_pct).toFixed(0)}% ${_esc(d.label)}</span>`;
       }).join("");
     } else {
       drvEl.textContent = "--";
@@ -3450,6 +3502,9 @@ async function copyMpdDraft() {
         b.style.opacity = "0.6";
       }
     });
+    if (typeof window.__applyStaticLocalOnlyUI === "function") {
+      window.__applyStaticLocalOnlyUI(document);
+    }
   }
 
   async function _serveStatic(spec) {
