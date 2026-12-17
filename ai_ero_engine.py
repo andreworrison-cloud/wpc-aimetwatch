@@ -1156,15 +1156,16 @@ def run_ai_ero_scan() -> Dict[str, Any]:
         print(f'  CONUS 5-yr ARI+Slope: loaded ({float(np.nanmedian(ari5_grid[land])):.2f}" median 5yr-24h ARI)')
 
     # Mid-day AIFS-Single synoptic ingredients (PWAT, 850 IVT, upslope flux, lapse, 700-500 flow)
-    ec_syn_by_day: Dict[int, Optional[Dict[str, np.ndarray]]] = {}
+    ec_syn_by_day: Dict[datetime, Optional[Dict[str, np.ndarray]]] = {}
     if ec_det_cyc is not None:
         def _grab_syn(day_obj):
-            mid_dt = day_obj["start_dt"] + timedelta(hours=max(6, int(day_obj.get("window_hours", 24) // 2)))
+            s_dt_k = day_obj["start_dt"]
+            mid_dt = s_dt_k + timedelta(hours=max(6, int(day_obj.get("window_hours", 24) // 2)))
             stp = max(6, int(round((mid_dt - ec_det_cyc).total_seconds() / 3600.0 / 6.0) * 6))
-            return int(day_obj["day_num"]), fetch_ec_aifs_synoptics(ec_det_cyc, stp, dz_dx, dz_dy)
+            return s_dt_k, fetch_ec_aifs_synoptics(ec_det_cyc, stp, dz_dx, dz_dy)
         with ThreadPoolExecutor(max_workers=5) as ex:
-            for dnum_k, sdict in ex.map(_grab_syn, ero_days):
-                ec_syn_by_day[dnum_k] = sdict
+            for s_dt_k, sdict in ex.map(_grab_syn, ero_days):
+                ec_syn_by_day[s_dt_k] = sdict
 
     days_out: List[Dict[str, Any]] = []
     thr24_grid = np.where(land, eff_ffg24, 999.0)[None, :, :]
@@ -1181,7 +1182,7 @@ def run_ai_ero_scan() -> Dict[str, Any]:
     ).astype(np.float32)
 
     print("\n=== Days 1-5 Operational Summary (ERO First-Guess | FFW Proxy | MPD Need) ===")
-    for d in ero_days:
+    for _d_idx, d in enumerate(ero_days, 1):
         s_dt, e_dt = d["start_dt"], d["end_dt"]
         aifs_24 = np.where(land[None, :, :], np.maximum(0.0, ec_ens_cum[e_dt] - ec_ens_cum[s_dt]), 0.0) if (s_dt in ec_ens_cum and e_dt in ec_ens_cum) else None
         ec_det_24 = np.where(land, np.maximum(0.0, ec_det_cum[e_dt] - ec_det_cum[s_dt]), 0.0) if (s_dt in ec_det_cum and e_dt in ec_det_cum) else None
@@ -1324,7 +1325,7 @@ def run_ai_ero_scan() -> Dict[str, Any]:
             ari5_grid=ari5_grid,
             ari5_prob_pct=ari5_prob_pct,
             slope_grid=slope_grid,
-            syn_day=ec_syn_by_day.get(int(d["day_num"])),
+            syn_day=ec_syn_by_day.get(s_dt),
         )
         _ero_cal_path = ROOT / "models" / "ai_ero_calibrator_v1.joblib"
         if _ero_cal_path.exists() and corridors:
@@ -1334,7 +1335,7 @@ def run_ai_ero_scan() -> Dict[str, Any]:
                 _ero_bundle = _jl.load(_ero_cal_path)
                 if _ero_bundle.get("production_ready"):
                     for _cor in corridors:
-                        _cor["ml_cal_ero_prob_pct"] = _pred_ero_ml(_ero_bundle, _cor, int(d["day_num"]), d["valid_start_utc"])
+                        _cor["ml_cal_ero_prob_pct"] = _pred_ero_ml(_ero_bundle, _cor, _d_idx, s_dt.strftime("%Y-%m-%dT%H:%MZ"))
             except Exception:
                 pass
 
