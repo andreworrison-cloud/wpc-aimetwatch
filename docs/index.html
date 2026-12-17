@@ -449,6 +449,7 @@ details.adv-drawer > summary::-webkit-details-marker { display:none; }
         <div class="kv"><span>Live FFW / Active MPD</span><strong id="mlActFfwVal">--</strong></div>
         <div class="kv"><span>Area / ETOPO5 Relief</span><strong id="mlTopoVal">--</strong></div>
         <div class="kv"><span>CPC 1d / 7d / API</span><strong id="mlCpcVal">--</strong></div>
+        <div class="kv" style="align-items:flex-start;gap:8px;margin-top:3px;"><span>Top ML Drivers</span><div id="mlDriversVal" style="text-align:right;font-size:10.5px;line-height:1.4;color:#cbd5e1;">--</div></div>
         <div style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.08);">
           <span class="fld-lbl">Interactive What-If QPF (0.1&deg; Scale)</span>
           <div class="grid3" style="margin-top:4px;">
@@ -1560,6 +1561,7 @@ function renderMlCard(ml, actFfw, actMpd) {
     document.getElementById("mlConVal").textContent = "--";
     document.getElementById("mlFfeVal").textContent = "--";
     document.getElementById("mlSrcVal").textContent = (ml && ml.error) ? ml.error : "Models not loaded";
+    const _dReset = document.getElementById("mlDriversVal"); if (_dReset) _dReset.textContent = "--";
     return;
   }
   const a = ml.any_ffw || {};
@@ -1596,6 +1598,22 @@ function renderMlCard(ml, actFfw, actMpd) {
   if (hc.ant_7d_mean_in != null) {
     const dt = hc.cpc_as_of && hc.cpc_as_of !== "N/A" ? ` (${hc.cpc_as_of})` : "";
     document.getElementById("mlCpcVal").textContent = `${Number(hc.ant_1d_mean_in || 0).toFixed(2)}" / ${Number(hc.ant_7d_mean_in || 0).toFixed(2)}" / ${Number(hc.ant_api_in || 0).toFixed(2)}"${dt}`;
+  }
+  const drvEl = document.getElementById("mlDriversVal");
+  if (drvEl) {
+    const drv = (ml.shap_drivers && ml.shap_drivers.primary) ? ml.shap_drivers.primary : [];
+    if (drv.length) {
+      drvEl.innerHTML = drv.map(d => {
+        const pos = Number(d.delta_pct) >= 0;
+        const bg = pos ? "rgba(248,81,73,0.16)" : "rgba(56,139,253,0.16)";
+        const bd = pos ? "rgba(248,81,73,0.45)" : "rgba(56,139,253,0.45)";
+        const fg = pos ? "#ff9b96" : "#8cc8ff";
+        const sgn = pos ? "+" : "";
+        return `<span title="${d.detail || d.label}" style="display:inline-block;margin:1px 0 1px 4px;padding:1px 5px;border-radius:4px;background:${bg};border:1px solid ${bd};color:${fg};font-weight:600;">${sgn}${Number(d.delta_pct).toFixed(0)}% ${d.label}</span>`;
+      }).join("");
+    } else {
+      drvEl.textContent = "--";
+    }
   }
   const inp = ml.inputs || {};
   if (inp.peak_1hr_in != null) document.getElementById("mlP1").value = inp.peak_1hr_in;

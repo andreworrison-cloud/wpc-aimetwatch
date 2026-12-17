@@ -1062,6 +1062,7 @@ details.adv-drawer > summary::-webkit-details-marker { display:none; }
         <div class="kv"><span>Live FFW / Active MPD</span><strong id="mlActFfwVal">--</strong></div>
         <div class="kv"><span>Area / ETOPO5 Relief</span><strong id="mlTopoVal">--</strong></div>
         <div class="kv"><span>CPC 1d / 7d / API</span><strong id="mlCpcVal">--</strong></div>
+        <div class="kv" style="align-items:flex-start;gap:8px;margin-top:3px;"><span>Top ML Drivers</span><div id="mlDriversVal" style="text-align:right;font-size:10.5px;line-height:1.4;color:#cbd5e1;">--</div></div>
         <div style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.08);">
           <span class="fld-lbl">Interactive What-If QPF (0.1&deg; Scale)</span>
           <div class="grid3" style="margin-top:4px;">
@@ -2173,6 +2174,7 @@ function renderMlCard(ml, actFfw, actMpd) {
     document.getElementById("mlConVal").textContent = "--";
     document.getElementById("mlFfeVal").textContent = "--";
     document.getElementById("mlSrcVal").textContent = (ml && ml.error) ? ml.error : "Models not loaded";
+    const _dReset = document.getElementById("mlDriversVal"); if (_dReset) _dReset.textContent = "--";
     return;
   }
   const a = ml.any_ffw || {};
@@ -2209,6 +2211,22 @@ function renderMlCard(ml, actFfw, actMpd) {
   if (hc.ant_7d_mean_in != null) {
     const dt = hc.cpc_as_of && hc.cpc_as_of !== "N/A" ? ` (${hc.cpc_as_of})` : "";
     document.getElementById("mlCpcVal").textContent = `${Number(hc.ant_1d_mean_in || 0).toFixed(2)}" / ${Number(hc.ant_7d_mean_in || 0).toFixed(2)}" / ${Number(hc.ant_api_in || 0).toFixed(2)}"${dt}`;
+  }
+  const drvEl = document.getElementById("mlDriversVal");
+  if (drvEl) {
+    const drv = (ml.shap_drivers && ml.shap_drivers.primary) ? ml.shap_drivers.primary : [];
+    if (drv.length) {
+      drvEl.innerHTML = drv.map(d => {
+        const pos = Number(d.delta_pct) >= 0;
+        const bg = pos ? "rgba(248,81,73,0.16)" : "rgba(56,139,253,0.16)";
+        const bd = pos ? "rgba(248,81,73,0.45)" : "rgba(56,139,253,0.45)";
+        const fg = pos ? "#ff9b96" : "#8cc8ff";
+        const sgn = pos ? "+" : "";
+        return `<span title="${d.detail || d.label}" style="display:inline-block;margin:1px 0 1px 4px;padding:1px 5px;border-radius:4px;background:${bg};border:1px solid ${bd};color:${fg};font-weight:600;">${sgn}${Number(d.delta_pct).toFixed(0)}% ${d.label}</span>`;
+      }).join("");
+    } else {
+      drvEl.textContent = "--";
+    }
   }
   const inp = ml.inputs || {};
   if (inp.peak_1hr_in != null) document.getElementById("mlP1").value = inp.peak_1hr_in;
@@ -4259,6 +4277,202 @@ def _load_stage2_prod_bundles() -> Dict[str, Any]:
     return _STAGE2_PROD_BUNDLES
 
 
+_SHAP_GROUP_MAP = {
+    # Ongoing FFWs
+    "ffw_preexisting_count": "Active FFW",
+    "ffw_prior_3h_count": "Active FFW",
+    "has_preexisting_ffw": "Active FFW",
+    "has_prior_3h_ffw": "Active FFW",
+    # 1-3h Short-fuse rainfall intensity
+    "pardig_peak_1hr_in": "1-3h Rain Rate",
+    "pardig_peak_3hr_in": "1-3h Rain Rate",
+    "log_p1": "1-3h Rain Rate",
+    "log_p3": "1-3h Rain Rate",
+    "ratio_1h_3h": "1-3h Rain Rate",
+    "p3_rel_dom": "1-3h Rain Rate",
+    "p3_diff_dom": "1-3h Rain Rate",
+    # Storm total & footprint coverage
+    "pardig_total_max_in": "Storm Total/Area",
+    "pardig_total_mean_in": "Storm Total/Area",
+    "pardig_frac_ge_1in_pct": "Storm Total/Area",
+    "pardig_frac_ge_2in_pct": "Storm Total/Area",
+    "log_tmax": "Storm Total/Area",
+    "ratio_max_mean": "Storm Total/Area",
+    "tail_beyond_3h": "Storm Total/Area",
+    "area_1_to_2_ratio": "Storm Total/Area",
+    "tot_rel_dom": "Storm Total/Area",
+    "tot_diff_dom": "Storm Total/Area",
+    "core2in_vol": "Storm Total/Area",
+    # Antecedent moisture / CPC wetness
+    "ant_1d_mean_in": "Antecedent Rain",
+    "ant_1d_max_in": "Antecedent Rain",
+    "ant_3d_mean_in": "Antecedent Rain",
+    "ant_3d_max_in": "Antecedent Rain",
+    "ant_7d_mean_in": "Antecedent Rain",
+    "ant_7d_max_in": "Antecedent Rain",
+    "ant_14d_mean_in": "Antecedent Rain",
+    "ant_14d_max_in": "Antecedent Rain",
+    "ant_30d_mean_in": "Antecedent Rain",
+    "ant_30d_max_in": "Antecedent Rain",
+    "ant_api_in": "Antecedent Rain",
+    "log_ant_api": "Antecedent Rain",
+    "log_ant_7d_max": "Antecedent Rain",
+    "p3_plus_ant3d_max": "Antecedent Rain",
+    "tmax_plus_ant7d_max": "Antecedent Rain",
+    "p3_x_api": "Antecedent Rain",
+    "ant_1d_to_7d_ratio": "Antecedent Rain",
+    "ant7_rel_dom": "Antecedent Rain",
+    "excess_3h_x_ant3d": "Antecedent Rain",
+    # Terrain & relief
+    "elev_mean_m": "Terrain Relief",
+    "elev_max_m": "Terrain Relief",
+    "elev_min_m": "Terrain Relief",
+    "elev_relief_m": "Terrain Relief",
+    "elev_std_m": "Terrain Relief",
+    "log_elev_relief": "Terrain Relief",
+    "p3_x_log_relief": "Terrain Relief",
+    "relief_rel_dom": "Terrain Relief",
+    # Prior MPD persistence
+    "prior_mpd_24h_count": "Prior MPDs",
+    "prior_mpd_72h_count": "Prior MPDs",
+    "has_prior_mpd_24h": "Prior MPDs",
+    "has_prior_mpd_72h": "Prior MPDs",
+    # Geometry
+    "poly_area_km2": "Box Footprint",
+    "poly_perim_km": "Box Footprint",
+    "poly_compactness": "Box Footprint",
+    "poly_bbox_aspect": "Box Footprint",
+    "poly_n_vertices": "Box Footprint",
+    "log_area_km2": "Box Footprint",
+    # Timing & Season
+    "duration_hr": "Timing/Season",
+    "is_warm": "Timing/Season",
+    "hr_sin": "Timing/Season",
+    "hr_cos": "Timing/Season",
+    "doy_sin": "Timing/Season",
+    "doy_cos": "Timing/Season",
+    # Regional climo
+    "centroid_lat": "Region/Climo",
+    "centroid_lon": "Region/Climo",
+    "xfer_any_logit": "Any-FFW Signal",
+    "xfer_ffe_logit": "FFE Tail Signal",
+}
+
+
+def _shap_group_name(col: str) -> str:
+    if col in _SHAP_GROUP_MAP:
+        return _SHAP_GROUP_MAP[col]
+    if col.startswith("dom_"):
+        return "Region/Climo"
+    if col.startswith("ant_") or "api" in col:
+        return "Antecedent Rain"
+    if col.startswith("elev_") or "relief" in col:
+        return "Terrain Relief"
+    if col.startswith("pardig_") or col.startswith("p3_") or col.startswith("tot_"):
+        return "1-3h Rain Rate"
+    return col
+
+
+def _compute_stage2_shap_drivers(
+    df_row,
+    bundles: Dict[str, Any],
+    suite: Dict[str, Any],
+    raw_row: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Computes exact LightGBM TreeSHAP (pred_contrib=True) grouped into physical forecaster drivers."""
+    import math as _math
+    import numpy as _np
+    from train_stage1_ml import build_features as build_stage1_features
+    from train_stage2_opt import build_stage2_v2_features
+
+    def _logit(p: float) -> float:
+        pc = min(1.0 - 1e-6, max(1e-6, float(p)))
+        return _math.log(pc / (1.0 - pc))
+
+    def _sig(z: float) -> float:
+        return 1.0 / (1.0 + _math.exp(-max(-30.0, min(30.0, z))))
+
+    X_core_all, _ = build_stage1_features(df_row)
+    z_any = _logit(suite["any_ffw"][0])
+    z_ffe = _logit(suite["ffe"][0])
+
+    per_tier: Dict[str, List[Dict[str, Any]]] = {}
+    for tier_key in ("any_ffw", "con_ffe", "ffe"):
+        b = bundles.get(tier_key)
+        if not b:
+            continue
+        xfer = {"xfer_any_logit": _np.array([z_any]), "xfer_ffe_logit": _np.array([z_ffe])} if tier_key == "con_ffe" else None
+        X_hydro_all, _ = build_stage2_v2_features(df_row, b["dom_stats"], xfer_logits=xfer)
+        Xc = X_core_all.reindex(columns=b["core_cols"], fill_value=0.0)
+        Xh = X_hydro_all.reindex(columns=b["hydro_cols"], fill_value=0.0)
+
+        mc = b.get("meta_calibrator")
+        if mc is not None and hasattr(mc, "coef_") and mc.coef_.size == 2:
+            w_c, w_h = float(mc.coef_.ravel()[0]), float(mc.coef_.ravel()[1])
+        else:
+            bs = b.get("blend_share") or {}
+            w_c = float(bs.get("core_pct", 30.0)) / 100.0
+            w_h = float(bs.get("hydro_pct", 70.0)) / 100.0
+
+        c_contribs = []
+        for m in b.get("core_estimators") or []:
+            arr = _np.asarray(m.booster_.predict(Xc, pred_contrib=True), dtype=float)
+            c_contribs.append(arr[0, :-1] if arr.ndim == 2 else arr[:-1])
+        h_contribs = []
+        for m in b.get("hydro_estimators") or []:
+            arr = _np.asarray(m.booster_.predict(Xh, pred_contrib=True), dtype=float)
+            h_contribs.append(arr[0, :-1] if arr.ndim == 2 else arr[:-1])
+
+        group_dz: Dict[str, float] = {}
+        if c_contribs:
+            mean_c = _np.mean(c_contribs, axis=0)
+            for col, val in zip(b["core_cols"], mean_c):
+                g = _shap_group_name(col)
+                group_dz[g] = group_dz.get(g, 0.0) + w_c * float(val)
+        if h_contribs:
+            mean_h = _np.mean(h_contribs, axis=0)
+            for col, val in zip(b["hydro_cols"], mean_h):
+                g = _shap_group_name(col)
+                group_dz[g] = group_dz.get(g, 0.0) + w_h * float(val)
+
+        p_tier = float(suite[tier_key][0])
+        z_tier = _logit(p_tier)
+        ranked = []
+        for grp, dz in group_dz.items():
+            # Skip pure meta-transfer groups in primary readability unless large
+            delta_pct = round(100.0 * (p_tier - _sig(z_tier - dz)), 1)
+            if abs(delta_pct) < 0.5:
+                continue
+            detail = grp
+            if grp == "1-3h Rain Rate":
+                detail = f"3h peak {raw_row.get('pardig_peak_3hr_in', 0):.2f}\", 1h {raw_row.get('pardig_peak_1hr_in', 0):.2f}\""
+            elif grp == "Active FFW":
+                detail = f"Preexisting FFWs: {int(raw_row.get('ffw_preexisting_count', 0))}"
+            elif grp == "Antecedent Rain":
+                detail = f"CPC 7d {raw_row.get('ant_7d_mean_in', 0):.2f}\", API {raw_row.get('ant_api_in', 0):.2f}\""
+            elif grp == "Terrain Relief":
+                detail = f"ETOPO5 relief {round(float(raw_row.get('elev_relief_m', 0)))} m"
+            elif grp == "Storm Total/Area":
+                detail = f"Total max {raw_row.get('pardig_total_max_in', 0):.2f}\", >=1in {raw_row.get('pardig_frac_ge_1in_pct', 0):.0f}%"
+            ranked.append({
+                "label": grp,
+                "delta_pct": delta_pct,
+                "delta_logit": round(dz, 3),
+                "detail": detail,
+            })
+        ranked.sort(key=lambda x: abs(x["delta_pct"]), reverse=True)
+        per_tier[tier_key] = ranked[:4]
+
+    # Primary one-line attribution focuses on Any-FFW (or FFE if FFE threshold triggered)
+    primary_key = "ffe" if float(suite["ffe"][0]) >= float(bundles["ffe"].get("prob_thresh", 0.11)) else "any_ffw"
+    return {
+        "method": "LightGBM TreeSHAP (meta-weighted)",
+        "primary_tier": primary_key,
+        "primary": (per_tier.get(primary_key) or [])[:3],
+        "by_tier": per_tier,
+    }
+
+
 def score_stage2_prod_ml(
     poly: Polygon,
     ufvs_ctx: Dict[str, Any],
@@ -4268,6 +4482,7 @@ def score_stage2_prod_ml(
     qpf_override: Optional[Dict[str, Any]] = None,
     hydro_ctx: Optional[Dict[str, Any]] = None,
     prior_3h_ffw_count: Optional[int] = None,
+    compute_shap: bool = True,
 ) -> Dict[str, Any]:
     """Runs the coherent 3-tier Stage 2 Production Suite (2016-2026) with live ETOPO5 + CPC."""
     import math as _math
@@ -4353,6 +4568,13 @@ def score_stage2_prod_ml(
     }
     df_row = _pd.DataFrame([row])
     suite = predict_stage2_v2_suite(df_row, bundles)
+    if compute_shap:
+        try:
+            _shap_info = _compute_stage2_shap_drivers(df_row, bundles, suite, row)
+        except Exception:
+            _shap_info = {"method": "LightGBM TreeSHAP", "primary_tier": "any_ffw", "primary": [], "by_tier": {}}
+    else:
+        _shap_info = None
 
     tiers: Dict[str, Any] = {}
     for key in ("any_ffw", "con_ffe", "ffe"):
@@ -4395,6 +4617,7 @@ def score_stage2_prod_ml(
         "any_ffw": tiers["any_ffw"],
         "con_ffe": tiers["con_ffe"],
         "ffe": tiers["ffe"],
+        "shap_drivers": _shap_info,
     }
 
 _REPLAY_OOF_CACHE: Optional[Dict[str, Any]] = None

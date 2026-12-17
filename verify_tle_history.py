@@ -489,6 +489,17 @@ def verify_all(verbose: bool = True) -> Dict[str, Any]:
         summary["brier_any_ffw"] = None
 
     VERIF_OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        import passive_ml_flywheel as _pmf
+        _drift = _pmf.sync_tle_ledger(records, summary, verbose=verbose)
+        summary["drift_monitor"] = {
+            "tle_7d": _drift.get("tle_7d"),
+            "tle_30d": _drift.get("tle_30d"),
+            "tle_all": _drift.get("tle_all"),
+        }
+    except Exception as _exc:
+        if verbose:
+            print(f"[Flywheel] TLE ledger hook warning: {_exc}")
     VERIF_OUT_PATH.write_text(json.dumps(summary, indent=2), encoding="utf-8")
 
     if verbose:

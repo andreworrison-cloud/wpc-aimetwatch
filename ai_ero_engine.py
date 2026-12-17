@@ -301,6 +301,174 @@ def _decode_grib_to_inches(raw_bytes: bytes, multi_member: bool = False) -> np.n
             pass
 
 
+def _decode_grib_raw(raw_bytes: bytes) -> np.ndarray:
+    """Decodes a single GRIB2 field onto the 0.25-deg CONUS grid in native SI units."""
+    fd, tmp_path = tempfile.mkstemp(suffix=".grib2")
+    os.close(fd)
+    try:
+        Path(tmp_path).write_bytes(raw_bytes)
+        with _GRIB_DECODE_LOCK:
+            ds = xr.open_dataset(tmp_path, engine="cfgrib", backend_kwargs={"indexpath": ""})
+            vname = list(ds.data_vars)[0]
+            da = ds[vname]
+            lats = np.asarray(ds["latitude"].values, dtype=np.float64)
+            lons = np.asarray(ds["longitude"].values, dtype=np.float64)
+            vals = np.asarray(da.values, dtype=np.float32)
+            ds.close()
+        arr = _regrid_to_conus_0p25(lats, lons, vals)
+        return np.where(np.isfinite(arr), arr, np.nan).astype(np.float32)
+    finally:
+        try:
+            os.remove(tmp_path)
+        except Exception:
+            pass
+
+
+def _load_static_ari_slope() -> Tuple[Optional[np.ndarray], Optional[np.ndarray], Optional[np.ndarray], Optional[np.ndarray]]:
+    """Loads precomputed 0.25-deg CONUS 5-yr 24h ARI (in) and ETOPO5 terrain slope gradients."""
+    p = ROOT / "benchmark_results" / "conus_ari5_slope_0p25.npz"
+    if not p.exists():
+        return None, None, None, None
+    try:
+        z = np.load(p)
+        return (
+            np.asarray(z["ari5_24h_in"], dtype=np.float32),
+            np.asarray(z["slope_m_km"], dtype=np.float32),
+            np.asarray(z["dz_dx_m_km"], dtype=np.float32),
+            np.asarray(z["dz_dy_m_km"], dtype=np.float32),
+        )
+    except Exception:
+        return None, None, None, None
+
+
+def fetch_ec_aifs_synoptics(cyc: datetime, step: int, dz_dx: Optional[np.ndarray] = None, dz_dy: Optional[np.ndarray] = None) -> Optional[Dict[str, np.ndarray]]:
+    """
+    Byte-range pulls pressure-level q/u/v/t from ECMWF AIFS-Single for synoptic flash-flood ingredients:
+      - pwat_in: column precipitable water (1000-300 hPa, inches)
+      - ivt850: 850 hPa moisture transport magnitude (g/kg * m/s proxy, scaled to kg/m/s equiv)
+      - lapse_850_500_c: 850-500 hPa temperature difference (deg C)
+      - flow_700_500_kt: 700-500 hPa mean steering wind speed (knots)
+      - upslope_flux: positive upslope 850 hPa moisture flux (if ETOPO5 gradients provided)
+    """
+    if step <= 0:
+        return None
+    cfile = CACHE_DIR / f"ec_aifs_syn_{cyc.strftime('%Y%m%d%H')}_f{step:03d}.npz"
+    if cfile.exists():
+        try:
+            z = np.load(cfile)
+            return {k: np.asarray(z[k], dtype=np.float32) for k in z.files}
+        except Exception:
+            pass
+
+    ymd, hh, stamp = cyc.strftime("%Y%m%d"), cyc.strftime("%H"), cyc.strftime("%Y%m%d%H0000")
+    rel_path = f"{ymd}/{hh}z/aifs-single/0p25/oper/{stamp}-{step}h-oper-fc"
+    wanted = {
+        ("q", "1000"), ("q", "850"), ("q", "700"), ("q", "500"), ("q", "300"),
+        ("u", "850"), ("v", "850"), ("u", "700"), ("v", "700"), ("u", "500"), ("v", "500"),
+        ("t", "850"), ("t", "500"),
+    }
+
+    fields: Dict[Tuple[str, str], np.ndarray] = {}
+    for base in ECMWF_MIRRORS:
+        idx_url = f"{base}/{rel_path}.index"
+        grib_url = f"{base}/{rel_path}.grib2"
+        try:
+            ri = _SESSION.get(idx_url, timeout=15)
+            if ri.status_code != 200:
+                continue
+            key_by_slice: Dict[Tuple[int, int], Tuple[str, str]] = {}
+            slices: List[Tuple[int, int]] = []
+            for ln in ri.text.splitlines():
+                if not ln.strip():
+                    continue
+                rec = json.loads(ln)
+                k = (str(rec.get("param") or ""), str(rec.get("levelist") or ""))
+                if k in wanted:
+                    sl = (int(rec["_offset"]), int(rec["_length"]))
+                    slices.append(sl)
+                    key_by_slice[sl] = k
+            if len(slices) < 6:
+                continue
+            chunks = _coalesce_ranges(slices)
+
+            def _pull(ch):
+                s_b, e_b, sub_items = ch
+                rg = _SESSION.get(grib_url, headers={"Range": f"bytes={s_b}-{e_b}"}, timeout=35)
+                if rg.status_code not in (200, 206):
+                    raise RuntimeError(f"HTTP {rg.status_code}")
+                buf = rg.content
+                return [(key_by_slice[it], buf[it[0] - s_b : it[0] - s_b + it[1]]) for it in sub_items]
+
+            raw_pairs = []
+            with ThreadPoolExecutor(max_workers=min(6, len(chunks))) as ex:
+                for res in ex.map(_pull, chunks):
+                    raw_pairs.extend(res)
+            for k, b in raw_pairs:
+                fields[k] = _decode_grib_raw(b)
+            if fields:
+                break
+        except Exception:
+            continue
+
+    if not fields:
+        return None
+
+    # 1. Column PWAT via trapezoidal integration in pressure (Pa): PWAT(mm) = (1/g) * integral(q dp)
+    q_lvls = sorted([(int(lvl), fields[("q", str(lvl))]) for lvl in (1000, 850, 700, 500, 300) if ("q", str(lvl)) in fields], reverse=True)
+    pwat_in = np.zeros((NY, NX), dtype=np.float32)
+    if len(q_lvls) >= 2:
+        pwat_mm = np.zeros((NY, NX), dtype=np.float32)
+        for i in range(len(q_lvls) - 1):
+            p_lo, q_lo = q_lvls[i]
+            p_hi, q_hi = q_lvls[i + 1]
+            dp_pa = float(p_lo - p_hi) * 100.0
+            pwat_mm += 0.5 * (np.maximum(0.0, q_lo) + np.maximum(0.0, q_hi)) * dp_pa / 9.80665
+        pwat_in = (pwat_mm / 25.4).astype(np.float32)
+
+    # 2. 850 hPa Moisture Transport (IVT-like proxy: q850 * |V850| * 25000 Pa / g -> kg/(m*s))
+    q850 = np.maximum(0.0, fields.get(("q", "850"), np.zeros((NY, NX), dtype=np.float32)))
+    u850 = fields.get(("u", "850"), np.zeros((NY, NX), dtype=np.float32))
+    v850 = fields.get(("v", "850"), np.zeros((NY, NX), dtype=np.float32))
+    spd850 = np.hypot(u850, v850)
+    ivt850 = (q850 * spd850 * (25000.0 / 9.80665)).astype(np.float32)
+
+    # 3. Upslope 850 hPa moisture flux (g/kg * m/s * m/km -> positive forcing only)
+    if dz_dx is not None and dz_dy is not None:
+        upslope_flux = np.maximum(0.0, (u850 * dz_dx + v850 * dz_dy) * (q850 * 1000.0)).astype(np.float32)
+    else:
+        upslope_flux = np.zeros((NY, NX), dtype=np.float32)
+
+    # 4. 850-500 hPa lapse difference (deg C; >24 C = steep instability)
+    if ("t", "850") in fields and ("t", "500") in fields:
+        lapse_850_500_c = (fields[("t", "850")] - fields[("t", "500")]).astype(np.float32)
+    else:
+        lapse_850_500_c = np.full((NY, NX), np.nan, dtype=np.float32)
+
+    # 5. 700-500 hPa mean steering wind speed (knots)
+    u7 = fields.get(("u", "700"))
+    v7 = fields.get(("v", "700"))
+    u5 = fields.get(("u", "500"))
+    v5 = fields.get(("v", "500"))
+    if u7 is not None and v7 is not None and u5 is not None and v5 is not None:
+        flow_700_500_kt = (np.hypot(0.5 * (u7 + u5), 0.5 * (v7 + v5)) * 1.94384).astype(np.float32)
+    else:
+        flow_700_500_kt = np.full((NY, NX), np.nan, dtype=np.float32)
+
+    out = {
+        "pwat_in": np.where(np.isfinite(pwat_in), pwat_in, 0.0).astype(np.float32),
+        "ivt850": np.where(np.isfinite(ivt850), ivt850, 0.0).astype(np.float32),
+        "upslope_flux": np.where(np.isfinite(upslope_flux), upslope_flux, 0.0).astype(np.float32),
+        "lapse_850_500_c": np.where(np.isfinite(lapse_850_500_c), lapse_850_500_c, 0.0).astype(np.float32),
+        "flow_700_500_kt": np.where(np.isfinite(flow_700_500_kt), flow_700_500_kt, 0.0).astype(np.float32),
+    }
+    try:
+        CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        np.savez_compressed(cfile, **out)
+    except Exception:
+        pass
+    return out
+
+
 def _coalesce_ranges(items: List[Tuple[int, int]], max_gap: int = 131072, max_chunk: int = 8_000_000):
     if not items:
         return []
@@ -737,6 +905,10 @@ def _extract_focus_corridors(
     cal_p1: np.ndarray,
     cal_p2: np.ndarray,
     cal_p4: np.ndarray,
+    ari5_grid: Optional[np.ndarray] = None,
+    ari5_prob_pct: Optional[np.ndarray] = None,
+    slope_grid: Optional[np.ndarray] = None,
+    syn_day: Optional[Dict[str, np.ndarray]] = None,
 ) -> List[Dict[str, Any]]:
     conn8 = np.ones((3, 3), dtype=int)
     # Surface corridors with either ERO >= 5%, FFW Proxy >= 8%, or MPD Need >= 24
@@ -775,6 +947,8 @@ def _extract_focus_corridors(
                 "p50_in": round(float(np.percentile(mem_max, 50)), 2),
                 "p75_in": round(float(np.percentile(mem_max, 75)), 2),
                 "p90_in": round(float(np.percentile(mem_max, 90)), 2),
+                "p95_in": round(float(np.percentile(mem_max, 95)), 2),
+                "spread_in": round(float(np.percentile(mem_max, 90) - np.percentile(mem_max, 10)), 2),
                 "max_in": round(float(np.max(mem_max)), 2),
             }
 
@@ -791,6 +965,34 @@ def _extract_focus_corridors(
             flags.append(f"URBAN RUNOFF ({int(round(float(np.max(urb_pct[ys, xs]))))}% IMP)")
         if pk_train >= 25.0:
             flags.append(f"MULTI-6H TRAINING ({int(pk_train)}%)")
+
+        syn_summary: Dict[str, Any] = {}
+        if ari5_grid is not None:
+            syn_summary["ari5_min_in"] = round(float(np.nanmin(ari5_grid[ys, xs])), 2)
+        if ari5_prob_pct is not None:
+            pk_ari5 = round(float(np.max(ari5_prob_pct[ys, xs])), 1)
+            syn_summary["ari5_prob_pct"] = pk_ari5
+            if pk_ari5 >= 20.0:
+                flags.append(f"5-YR ARI SIGNAL ({int(round(pk_ari5))}%)")
+        if slope_grid is not None:
+            syn_summary["slope_max_m_km"] = round(float(np.max(slope_grid[ys, xs])), 1)
+        if syn_day is not None:
+            pk_pwat = round(float(np.max(syn_day["pwat_in"][ys, xs])), 2)
+            pk_ivt = round(float(np.max(syn_day["ivt850"][ys, xs])), 0)
+            pk_ups = round(float(np.max(syn_day["upslope_flux"][ys, xs])), 0)
+            md_lap = round(float(np.median(syn_day["lapse_850_500_c"][ys, xs])), 1)
+            md_flw = round(float(np.median(syn_day["flow_700_500_kt"][ys, xs])), 1)
+            syn_summary.update({
+                "pwat_max_in": pk_pwat,
+                "ivt850_max": pk_ivt,
+                "upslope_flux_max": pk_ups,
+                "lapse_850_500_c": md_lap,
+                "flow_700_500_kt": md_flw,
+            })
+            if pk_pwat >= 1.80:
+                flags.append(f'HIGH PWAT ({pk_pwat:.2f}")')
+            if pk_ups >= 1500.0:
+                flags.append("UPSLOPE MOISTURE FLUX")
         if aifs_st.get("available") and aigefs_st.get("available"):
             if aigefs_st["p90_in"] >= 2.5 and aigefs_st["p90_in"] >= aifs_st["p90_in"] * 1.30:
                 flags.append("HIGH-END QPF UPSIDE")
@@ -829,6 +1031,7 @@ def _extract_focus_corridors(
             "ec_aifs_det_in": ec_det_pk,
             "noaa_aigfs_det_in": ai_det_pk,
             "displacement_km": disp_km,
+            "synoptics": syn_summary,
             "flags": flags,
         })
 
@@ -947,6 +1150,22 @@ def run_ai_ero_scan() -> Dict[str, Any]:
                 aigfs_cum[dt] = arr
 
     # 2. Compute ERO First-Guess, FFW Proxy Prob, and MPD Need Score per Day
+    ari5_grid, slope_grid, dz_dx, dz_dy = _load_static_ari_slope()
+    ari5_thr_grid = np.where(land, ari5_grid, 999.0)[None, :, :] if ari5_grid is not None else None
+    if ari5_grid is not None:
+        print(f'  CONUS 5-yr ARI+Slope: loaded ({float(np.nanmedian(ari5_grid[land])):.2f}" median 5yr-24h ARI)')
+
+    # Mid-day AIFS-Single synoptic ingredients (PWAT, 850 IVT, upslope flux, lapse, 700-500 flow)
+    ec_syn_by_day: Dict[int, Optional[Dict[str, np.ndarray]]] = {}
+    if ec_det_cyc is not None:
+        def _grab_syn(day_obj):
+            mid_dt = day_obj["start_dt"] + timedelta(hours=max(6, int(day_obj.get("window_hours", 24) // 2)))
+            stp = max(6, int(round((mid_dt - ec_det_cyc).total_seconds() / 3600.0 / 6.0) * 6))
+            return int(day_obj["day_num"]), fetch_ec_aifs_synoptics(ec_det_cyc, stp, dz_dx, dz_dy)
+        with ThreadPoolExecutor(max_workers=5) as ex:
+            for dnum_k, sdict in ex.map(_grab_syn, ero_days):
+                ec_syn_by_day[dnum_k] = sdict
+
     days_out: List[Dict[str, Any]] = []
     thr24_grid = np.where(land, eff_ffg24, 999.0)[None, :, :]
     thr6_grid = np.where(land, eff_ffg6, 999.0)[None, :, :]
@@ -992,11 +1211,23 @@ def run_ai_ero_scan() -> Dict[str, Any]:
             if cube is None:
                 return np.zeros((NY, NX), dtype=np.float32)
             ex = land[None, :, :] & (((cube * 1.18) >= win_thr_grid) | (cube >= win_deluge))
+            if ari5_thr_grid is not None:
+                # Pair FFG with 5-yr 24h ARI (guards against RFC FFG regional seams)
+                ex = ex | (land[None, :, :] & (cube >= 1.75) & ((cube * 1.15) >= ari5_thr_grid))
             nb = ndimage.maximum_filter(ex.astype(np.uint8), size=(1, 3, 3))
             return np.mean(nb, axis=0).astype(np.float32)
 
+        def _nb_ari5_prob(cube: Optional[np.ndarray]) -> np.ndarray:
+            if cube is None or ari5_thr_grid is None:
+                return np.zeros((NY, NX), dtype=np.float32)
+            ex = land[None, :, :] & (cube >= 1.50) & ((cube * 1.15) >= ari5_thr_grid)
+            return np.mean(ndimage.maximum_filter(ex.astype(np.uint8), size=(1, 3, 3)), axis=0).astype(np.float32)
+
         pa_nb = _nb_ffg24_prob(aifs_24)
         pg_nb = _nb_ffg24_prob(aigefs_24)
+        pa_ari5 = _nb_ari5_prob(aifs_24)
+        pg_ari5 = _nb_ari5_prob(aigefs_24)
+        ari5_prob_pct = (100.0 * (0.50 * pa_ari5 + 0.50 * pg_ari5 if (aifs_24 is not None and aigefs_24 is not None) else np.maximum(pa_ari5, pg_ari5))).astype(np.float32)
 
         # 6-hr burst exceedance vs WPC 6h FFG + NLCD urban cap (1.25x sub-grid convective rate factor)
         if aigefs_max6 is not None:
@@ -1090,7 +1321,22 @@ def run_ai_ero_scan() -> Dict[str, Any]:
             prob_sm, ffw_prob_sm, mpd_grid, max6_p75_grid, train_prob_pct,
             land, eff_ffg24, eff_ffg6, urb_pct,
             aifs_24, aigefs_24, ec_det_24, ai_det_24, cal_p1, cal_p2, cal_p4,
+            ari5_grid=ari5_grid,
+            ari5_prob_pct=ari5_prob_pct,
+            slope_grid=slope_grid,
+            syn_day=ec_syn_by_day.get(int(d["day_num"])),
         )
+        _ero_cal_path = ROOT / "models" / "ai_ero_calibrator_v1.joblib"
+        if _ero_cal_path.exists() and corridors:
+            try:
+                import joblib as _jl
+                from train_ai_ero_ml import predict_corridor_prob as _pred_ero_ml
+                _ero_bundle = _jl.load(_ero_cal_path)
+                if _ero_bundle.get("production_ready"):
+                    for _cor in corridors:
+                        _cor["ml_cal_ero_prob_pct"] = _pred_ero_ml(_ero_bundle, _cor, int(d["day_num"]), d["valid_start_utc"])
+            except Exception:
+                pass
 
         # Compact heatmap cells: widens blue tier to 2.5% for both ERO and FFW Proxy, >=18 for MPD Need
         hy, hx = np.where(land & ((prob_sm >= 2.5) | (ffw_prob_sm >= 2.5) | (mpd_grid >= 18.0) | (cal_p2 >= 0.15)))
@@ -1184,6 +1430,11 @@ def run_ai_ero_scan() -> Dict[str, Any]:
     }
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     OUT_PATH.write_text(json.dumps(payload), encoding="utf-8")
+    try:
+        import passive_ml_flywheel as _pmf
+        _pmf.record_and_verify_ai_ero(payload, verbose=True)
+    except Exception as _exc:
+        print(f'  [Flywheel] AI ERO ledger hook warning: {_exc}')
     print(f"\n[OK] Saved {OUT_PATH.name} ({OUT_PATH.stat().st_size / 1024:.1f} KB) in {payload['elapsed_sec']}s")
     return payload
 

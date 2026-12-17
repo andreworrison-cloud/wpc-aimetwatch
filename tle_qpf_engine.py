@@ -943,10 +943,19 @@ def _evaluate_window(
         conus_land = np.ones((NY, NX), dtype=bool)
 
     mem_1h_list, mem_3h_list, mem_6h_list, mem_ffg_ratio_list = [], [], [], []
+    mem_nb40_3h_list, mem_nb40_6h_list, mem_train_hrs_list = [], [], []
+    mem_weights: List[float] = []
+    # Circular ~40-km neighborhood disk on 0.1-deg grid (radius 4 cells ~ 44 km)
+    _yy, _xx = np.ogrid[-4:5, -4:5]
+    _disk40 = (_yy * _yy + _xx * _xx) <= 16
     exceed_cnt = np.zeros((NY, NX), dtype=np.float32)
     ffg100_cnt = np.zeros((NY, NX), dtype=np.float32)
 
     for mem in members:
+        lag_h = int(mem.get("lag_h", 3))
+        # HREF-style age weighting: newest cycles 1.0, mid-lag 0.875, oldest lagged runs 0.75
+        w_age = 1.0 if lag_h <= 3 else (0.875 if lag_h <= 7 else (0.75 if lag_h <= 12 else 0.65))
+        mem_weights.append(w_age)
         h_grids = mem["hourly"]  # shape (6, NY, NX)
         p1 = np.max(h_grids, axis=0)
         p6 = np.sum(h_grids, axis=0)
@@ -973,16 +982,21 @@ def _evaluate_window(
 
         # CONUS-only member flash-flood trigger: >=75% FFG (with >=0.60" rain) OR heavy rain (3h>=1.50" or 6h>=2.25")
         trig = conus_land & (((ffg_rat >= 0.75) & (p6 >= 0.50)) | ((p3 >= 1.50) & (p6 >= 0.75)) | (p6 >= 2.25))
-        exceed_cnt += trig.astype(np.float32)
-        ffg100_cnt += (conus_land & (ffg_rat >= 1.0) & (p6 >= 0.60)).astype(np.float32)
+        exceed_cnt += w_age * trig.astype(np.float32)
+        ffg100_cnt += w_age * (conus_land & (ffg_rat >= 1.0) & (p6 >= 0.60)).astype(np.float32)
 
         mem_1h_list.append(p1)
         mem_3h_list.append(p3)
         mem_6h_list.append(p6_eff)
         mem_ffg_ratio_list.append(ffg_rat)
+        mem_nb40_3h_list.append(ndimage.maximum_filter(p3, footprint=_disk40).astype(np.float32))
+        mem_nb40_6h_list.append(ndimage.maximum_filter(p6_eff, footprint=_disk40).astype(np.float32))
+        mem_train_hrs_list.append(np.sum(h_grids >= 0.50, axis=0).astype(np.float32))
 
-    exceed_prob = (100.0 * exceed_cnt / n_mem).astype(np.float32)
-    ffg100_prob = (100.0 * ffg100_cnt / n_mem).astype(np.float32)
+    w_sum = max(float(sum(mem_weights)), 1e-6)
+    w_arr = np.asarray(mem_weights, dtype=np.float64)
+    exceed_prob = (100.0 * exceed_cnt / w_sum).astype(np.float32)
+    ffg100_prob = (100.0 * ffg100_cnt / w_sum).astype(np.float32)
     # Neighborhood smoothing (~20 km sigma), masked back to CONUS land
     exceed_smooth = np.where(conus_land, ndimage.gaussian_filter(exceed_prob, sigma=1.4), 0.0).astype(np.float32)
 
@@ -1122,6 +1136,7 @@ def _evaluate_window(
                 active_mpd_count=act_mpd.get("active_mpd_count", 0),
                 qpf_override=qpf_ov,
                 hydro_ctx=hyd_ctx,
+                compute_shap=False,
             )
             pa = float((ml.get("any_ffw") or {}).get("prob_pct", 0.0))
             pc = float((ml.get("con_ffe") or {}).get("prob_pct", 0.0))
@@ -1154,12 +1169,50 @@ def _evaluate_window(
                 }
             )
 
-        mean_any = float(np.mean(any_probs))
+        mean_any = float(np.average(any_probs, weights=w_arr))
         p75_any = float(np.percentile(any_probs, 75))
-        mean_con = float(np.mean(con_probs))
+        mean_con = float(np.average(con_probs, weights=w_arr))
         p75_con = float(np.percentile(con_probs, 75))
-        mean_ffe = float(np.mean(ffe_probs))
+        mean_ffe = float(np.average(ffe_probs, weights=w_arr))
         p75_ffe = float(np.percentile(ffe_probs, 75))
+
+        # Cycle-to-cycle QPF trend: newer initializations vs older lagged initializations
+        _lags = [int(m.get("lag_h", 3)) for m in members]
+        _med_lag = float(np.median(_lags))
+        _new_p3 = [m_p3s[i] for i, lg in enumerate(_lags) if lg <= _med_lag]
+        _old_p3 = [m_p3s[i] for i, lg in enumerate(_lags) if lg > _med_lag]
+        qpf_trend_3h_in = round(float(np.mean(_new_p3) - np.mean(_old_p3)), 2) if (_new_p3 and _old_p3) else 0.0
+
+        # 40-km neighborhood maxima, polygon p90/p99 QPF, and cell-training hours
+        nb40_max_3h_in = round(float(np.median([float(np.max(g[pmask])) for g in mem_nb40_3h_list])), 2)
+        nb40_max_6h_in = round(float(np.median([float(np.max(g[pmask])) for g in mem_nb40_6h_list])), 2)
+        p90_total_in = round(float(np.median([float(np.percentile(g[pmask], 90)) for g in mem_6h_list])), 2)
+        p99_total_in = round(float(np.median([float(np.percentile(g[pmask], 99)) for g in mem_6h_list])), 2)
+        med_training_hrs = round(float(np.median([float(np.max(g[pmask])) for g in mem_train_hrs_list])), 1)
+
+        # Single fast exact TreeSHAP attribution on the ensemble median QPF profile
+        cand_shap_primary = []
+        try:
+            _med_ov = {
+                "peak_1hr_in": round(float(np.median(m_p1s)), 3),
+                "peak_3hr_in": round(float(np.median(m_p3s)), 3),
+                "total_max_in": round(float(np.median(m_p6maxs)), 3),
+                "total_mean_in": round(float(np.median(m_p6means)), 3),
+                "frac_ge_1in_pct": round(float(np.median(m_a1s)), 1),
+                "duration_hr": 6.0,
+                "preexisting_ffw": act_ffw.get("active_ffw_count", 0),
+                "prior_3h_ffw": n_prior_3h_ffw,
+                "prior_mpd_24h": act_mpd.get("active_mpd_count", 0),
+            }
+            _ml_shap = mw_mod.score_stage2_prod_ml(
+                poly, ufvs_ctx, wn3=None,
+                active_ffw_count=act_ffw.get("active_ffw_count", 0),
+                active_mpd_count=act_mpd.get("active_mpd_count", 0),
+                qpf_override=_med_ov, hydro_ctx=hyd_ctx, compute_shap=True,
+            )
+            cand_shap_primary = ((_ml_shap.get("shap_drivers") or {}).get("primary") or [])[:3]
+        except Exception:
+            cand_shap_primary = []
 
         n_any_sup = sum(1 for v in any_probs if v >= THR_ANY)
         n_con_sup = sum(1 for v in con_probs if v >= THR_CON)
@@ -1203,7 +1256,34 @@ def _evaluate_window(
         p75_ffg_pct = round(100.0 * float(np.percentile(m_ffg_rats, 75)), 0)
 
         # Ongoing MRMS observed 3h max inside candidate polygon
+        mrms_1h_max = float(np.max(mrms["mrms_1h"][pmask])) if mrms.get("mrms_1h") is not None else 0.0
         mrms_3h_max = float(np.max(mrms["mrms_3h"][pmask])) if mrms.get("mrms_3h") is not None else 0.0
+        mrms_1h_to_3h_ratio = round(mrms_1h_max / mrms_3h_max, 2) if mrms_3h_max >= 0.25 else None
+
+        # Active NIFC burn-scar overlap (live scans only; guarded so GIS hiccups never block)
+        burn_scar_count, burn_scar_acres, burn_scar_overlap_pct = 0, 0.0, 0.0
+        if hist_alerts is None and hasattr(mw_mod, "check_nifc_burn_scars"):
+            try:
+                _sc = mw_mod.check_nifc_burn_scars(poly, min_acres=500.0)
+                burn_scar_count = int(_sc.get("count") or 0)
+                if burn_scar_count > 0:
+                    from shapely.geometry import shape as _sh_shape
+                    _cos_lat = max(0.2, math.cos(math.radians(float(poly.centroid.y))))
+                    _ov_deg2 = 0.0
+                    for _ft in ((_sc.get("geojson") or {}).get("features") or []):
+                        try:
+                            _sg = _sh_shape(_ft["geometry"])
+                            if not _sg.is_valid:
+                                _sg = _sg.buffer(0)
+                            _ov_deg2 += float(poly.intersection(_sg).area)
+                        except Exception:
+                            continue
+                    _ov_km2 = _ov_deg2 * (111.12 ** 2) * _cos_lat
+                    _p_km2 = max(float(hyd_ctx.get("poly_area_km2", 1.0)), 1.0)
+                    burn_scar_overlap_pct = round(min(100.0, 100.0 * _ov_km2 / _p_km2), 2)
+                    burn_scar_acres = round(sum(float(x.get("acres") or 0.0) for x in (_sc.get("top_scars") or [])), 0)
+            except Exception:
+                pass
 
         # Real-time HRRR soil saturation (MSTAV, masked to CONUS land) + NLCD 2021 urban imperviousness
         soil_grid = (soil or {}).get("mstav_pct")
@@ -1268,6 +1348,19 @@ def _evaluate_window(
             else None
         )
 
+        try:
+            import wn3_stacking as _wn3s
+            _qpf_tmp = {
+                "med_peak_3hr_in": round(float(np.median(m_p3s)), 2),
+                "p75_peak_3hr_in": round(float(np.percentile(m_p3s, 75)), 2),
+                "med_total_max_in": round(float(np.median(m_p6maxs)), 2),
+                "p75_total_max_in": round(float(np.percentile(m_p6maxs, 75)), 2),
+            }
+            _ml_tmp = {"mean_any_pct": round(mean_any, 1), "mean_con_pct": round(mean_con, 1), "mean_ffe_pct": round(mean_ffe, 1)}
+            wn3_stack_info = _wn3s.evaluate_candidate_wn3_stack(poly, _qpf_tmp, _ml_tmp, mw_mod=mw_mod, is_historical=(hist_alerts is not None))
+        except Exception:
+            wn3_stack_info = {"status": "DORMANT", "active": False}
+
         candidates.append(
             {
                 "id": f"{window_id}_{rank_i}",
@@ -1291,6 +1384,9 @@ def _evaluate_window(
                     "urban_p95_pct": urban_p95_pct,
                     "urban_max_pct": urban_max_pct,
                     "urban_flag": urban_flag,
+                    "burn_scar_count": burn_scar_count,
+                    "burn_scar_acres": burn_scar_acres,
+                    "burn_scar_overlap_pct": burn_scar_overlap_pct,
                 },
                 "rec_tier": rec_tier,
                 "rec_label": rec_label,
@@ -1313,6 +1409,8 @@ def _evaluate_window(
                     "ffe_support": n_ffe_sup,
                     "hrrr_support": f"{hrrr_sup}/{len(hrrr_any)}",
                     "rrfs_support": f"{rrfs_sup}/{len(rrfs_any)}",
+                    "age_weighted": True,
+                    "shap_drivers": cand_shap_primary,
                 },
                 "qpf_summary": {
                     "med_peak_1hr_in": round(float(np.median(m_p1s)), 2),
@@ -1325,9 +1423,18 @@ def _evaluate_window(
                     "med_ffg_pct": med_ffg_pct,
                     "p75_ffg_pct": p75_ffg_pct,
                     "min_3hr_ffg_in": round(min_ffg3_in, 2) if min_ffg3_in is not None else None,
+                    "mrms_1hr_max_in": round(mrms_1h_max, 2),
                     "mrms_3hr_max_in": round(mrms_3h_max, 2),
+                    "mrms_1h_to_3h_ratio": mrms_1h_to_3h_ratio,
+                    "qpf_trend_3h_in": qpf_trend_3h_in,
+                    "nb40_max_3h_in": nb40_max_3h_in,
+                    "nb40_max_6h_in": nb40_max_6h_in,
+                    "p90_total_in": p90_total_in,
+                    "p99_total_in": p99_total_in,
+                    "med_training_hrs": med_training_hrs,
                     "max_tle_exceed_pct": round(float(np.max(exceed_prob[pmask])), 1),
                 },
+                "wn3_stack": wn3_stack_info,
                 "latlon_wpc": _format_wpc_latlon(poly),
                 "geojson": {"type": "Feature", "geometry": mapping(poly), "properties": {}},
                 "members": member_rows,
@@ -1488,11 +1595,11 @@ def run_tle_recommender(
         if c.get("use_0_6", True):
             k0 = [slice_map.get((c["model"], c["cycle_id"], ld)) for ld in range(1, 7)]
             if all(g is not None for g in k0):
-                members_0_6.append({"model": c["model"], "cycle_id": c["cycle_id"], "hourly": np.stack(k0, axis=0)})
+                members_0_6.append({"model": c["model"], "cycle_id": c["cycle_id"], "lag_h": int(c.get("lag_h", 0)), "hourly": np.stack(k0, axis=0)})
         if c.get("use_6_12", c.get("covers_6_12", False)):
             k1 = [slice_map.get((c["model"], c["cycle_id"], ld)) for ld in range(7, 13)]
             if all(g is not None for g in k1):
-                members_6_12.append({"model": c["model"], "cycle_id": c["cycle_id"], "hourly": np.stack(k1, axis=0)})
+                members_6_12.append({"model": c["model"], "cycle_id": c["cycle_id"], "lag_h": int(c.get("lag_h", 0)), "hourly": np.stack(k1, axis=0)})
 
     # 4. Reuse caller's metwatch_web module when imported from server (avoids double model load)
     if mw_mod is None:

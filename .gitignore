@@ -24,6 +24,12 @@ benchmark_results/*
 !benchmark_results/ai_ero_latest.json
 !benchmark_results/tle_recommender_latest.json
 !benchmark_results/tle_verification_summary.json
+!benchmark_results/conus_ari5_slope_0p25.npz
+!benchmark_results/ml_ledger_tle.jsonl
+!benchmark_results/ml_ledger_ai_ero.jsonl
+!benchmark_results/ai_ero_forecast_archive.jsonl
+!benchmark_results/ml_drift_summary.json
+!benchmark_results/stage2_calibration_audit.json
 
 # Exclude local backup files & one-off patch scripts
 *.bak

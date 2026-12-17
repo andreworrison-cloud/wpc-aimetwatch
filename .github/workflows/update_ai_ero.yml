@@ -52,7 +52,7 @@ jobs:
         run: |
           git config user.name "wpc-aimetwatch-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add docs/index.html docs/data/ai_ero_latest.json docs/data/live_layers_snapshot.json benchmark_results/ai_ero_latest.json || true
+          git add docs/index.html docs/data/ai_ero_latest.json docs/data/live_layers_snapshot.json benchmark_results/ai_ero_latest.json benchmark_results/ai_ero_forecast_archive.jsonl benchmark_results/ml_ledger_ai_ero.jsonl benchmark_results/ml_drift_summary.json docs/data/ml_drift_summary.json || true
           if git diff --cached --quiet; then
             echo "No AI ERO changes to commit."
           else

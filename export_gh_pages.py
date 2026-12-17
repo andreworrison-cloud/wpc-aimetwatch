@@ -177,10 +177,11 @@ def export_all(max_bench_mb: float = 18.0, skip_replay: bool = False) -> None:
         p_tle.write_text(json.dumps(tle_payload), encoding="utf-8")
         print(f"  [OK] tle_latest.json ({p_tle.stat().st_size / 1024:.1f} KB)")
 
-    verif_src = BENCH_DIR / "tle_verification_summary.json"
-    if verif_src.exists():
-        shutil.copy2(verif_src, DATA_DIR / "tle_verification_summary.json")
-        print(f"  [OK] tle_verification_summary.json ({verif_src.stat().st_size / 1024:.1f} KB)")
+    for aux_name in ("tle_verification_summary.json", "ml_drift_summary.json"):
+        aux_src = BENCH_DIR / aux_name
+        if aux_src.exists():
+            shutil.copy2(aux_src, DATA_DIR / aux_name)
+            print(f"  [OK] {aux_name} ({aux_src.stat().st_size / 1024:.1f} KB)")
 
     try:
         export_live_snapshot()
