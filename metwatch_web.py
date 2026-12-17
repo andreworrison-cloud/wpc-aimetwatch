@@ -665,6 +665,9 @@ HTML_PAGE = r"""<!DOCTYPE html>
     if (p.includes("/api/tle_verification")) {
       return { path: "./data/tle_verification_summary.json", wrapState: false };
     }
+    if (p.includes("/api/ml_drift")) {
+      return { path: "./data/ml_drift_summary.json", wrapState: false };
+    }
     if (p.includes("/api/tle")) {
       return { path: "./data/tle_latest.json", wrapState: true };
     }
@@ -1002,6 +1005,7 @@ details.adv-drawer > summary::-webkit-details-marker { display:none; }
         </div>
         <div id="tleQueueBox" style="font-size:11px;color:#9fb8ca;margin-top:4px;">Scanning CONUS...</div>
         <div class="verif-jump-bar" onclick="switchTab('replay')" title="Open full FF.W Verification Scorecard & Missed FFW Ledger"><span id="tleVerifMiniBadge">FF.W Calibration Ledger: syncing...</span><span style="color:#6fd3ff;font-weight:700;">Open &rarr;</span></div>
+        <div id="mlDriftMiniBadge" style="margin-top:6px;padding:5px 8px;border-radius:6px;background:rgba(15,28,42,0.72);border:1px solid rgba(143,168,188,0.22);font-size:10px;color:#b8d0e2;" title="Rolling 30-day passive ML flywheel calibration & drift monitor">30d ML Drift: syncing...</div>
       </div>
       <div class="card">
         <h2>1. Candidate MPD Polygon</h2>
@@ -1222,6 +1226,7 @@ details.adv-drawer > summary::-webkit-details-marker { display:none; }
               <div class="metric"><div class="lbl">BRIER (ANY)</div><div class="val" id="vBrier" style="font-size:14px;">--</div><div class="subv" id="vScansSub">0 scans</div></div>
             </div>
             <div id="vTierStrip" style="font-size:9.5px;color:#b8d0e2;margin-top:5px;line-height:1.35;"></div>
+            <div id="vDriftStrip" style="font-size:9.5px;color:#9fc5de;margin-top:4px;line-height:1.35;"></div>
             <div class="row" style="margin-top:4px;justify-content:space-between;align-items:center;">
               <span id="vCheckedMeta" style="font-size:9.5px;color:#8fa8bc;">IEM FF.W archive</span>
               <button class="sec" id="vRefreshBtn" style="padding:3px 7px;font-size:10px;" onclick="refreshTleVerification(true)">Verify Now</button>
@@ -1953,6 +1958,37 @@ function switchTab(which) {
     if (!replayData) loadBenchmarkList();
     else renderReplayLayer();
     refreshTleVerification(false);
+
+  async function refreshMlDrift() {
+    const mini = document.getElementById("mlDriftMiniBadge");
+    const strip = document.getElementById("vDriftStrip");
+    try {
+      const r = await fetch("/api/ml_drift", { cache: "no-store" });
+      if (!r.ok) return;
+      const d = await r.json();
+      if (!d || d.error) return;
+      const t30 = d.tle_30d || {};
+      const st = String(t30.status || "NOMINAL");
+      const n = t30.n_candidates != null ? t30.n_candidates : 0;
+      const brier = t30.brier_any != null ? Number(t30.brier_any).toFixed(3) : "--";
+      const bss = t30.bss_vs_prod_climo != null ? (Number(t30.bss_vs_prod_climo) >= 0 ? "+" : "") + Number(t30.bss_vs_prod_climo).toFixed(2) : "--";
+      const bias = t30.bias_pct != null ? (Number(t30.bias_pct) >= 0 ? "+" : "") + Number(t30.bias_pct).toFixed(1) + "%" : "--";
+      const eroVerif = (d.ai_ero && d.ai_ero.verified_days_total != null) ? d.ai_ero.verified_days_total : 0;
+
+      let fg = "#8ce99a", bd = "rgba(140,233,154,0.35)";
+      if (st.includes("ALERT")) { fg = "#ff8787"; bd = "rgba(255,135,135,0.45)"; }
+      else if (st.includes("WATCH")) { fg = "#ffd43b"; bd = "rgba(255,212,59,0.40)"; }
+
+      if (mini) {
+        mini.style.borderColor = bd;
+        mini.innerHTML = `<span style="color:${fg};font-weight:700;">30d Drift: ${st}</span> ? Brier <b>${brier}</b> ? BSS <b>${bss}</b> ? Bias <b>${bias}</b> (${n}c)`;
+      }
+      if (strip) {
+        strip.innerHTML = `<b>30d ML Drift (${st}):</b> Brier ${brier} | BSS ${bss} | Bias ${bias} | TLE cases: ${n} | AI ERO verified days: ${eroVerif}`;
+      }
+    } catch (_e) {}
+  }
+  refreshMlDrift();
   } else if (isEro) {
     if (typeof refreshAiEro === "function") refreshAiEro(false);
     if (!officialWpcEroDays["1"]) refreshLiveLayers();
@@ -3389,6 +3425,7 @@ async function copyMpdDraft() {
     if (clean === "/api/ai_ero") return { path: "./data/ai_ero_latest.json", wrapState: true };
     if (clean === "/api/tle_recommender") return { path: "./data/tle_latest.json", wrapState: true };
     if (clean === "/api/tle_verification") return { path: "./data/tle_verification_summary.json", wrapState: false };
+    if (clean === "/api/ml_drift") return { path: "./data/ml_drift_summary.json", wrapState: false };
     if (clean === "/api/live_layers") return { path: "./data/live_layers_snapshot.json", wrapState: false };
     if (clean === "/api/benchmarks") return { path: "./data/benchmarks_index.json", wrapState: false };
     if (clean.startsWith("/api/benchmarks/")) {
@@ -4681,6 +4718,18 @@ class MetWatchHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        if self.path.split("?", 1)[0] == "/api/ml_drift":
+            base_dir = Path(__file__).resolve().parent
+            for cand in (base_dir / "benchmark_results" / "ml_drift_summary.json", base_dir / "docs" / "data" / "ml_drift_summary.json"):
+                if cand.exists():
+                    try:
+                        self._send_json(json.loads(cand.read_text(encoding="utf-8")))
+                        return
+                    except Exception as exc:
+                        self._send_json({"error": str(exc)}, code=500)
+                        return
+            self._send_json({"status": "UNAVAILABLE"}, code=404)
+            return
         if self.path.split("?", 1)[0] == "/api/tle_verification":
             force_v = "refresh=1" in self.path
             vpath = Path(__file__).resolve().parent / "benchmark_results" / "tle_verification_summary.json"
