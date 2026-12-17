@@ -951,6 +951,18 @@ def _evaluate_window(
     exceed_cnt = np.zeros((NY, NX), dtype=np.float32)
     ffg100_cnt = np.zeros((NY, NX), dtype=np.float32)
 
+    m1_safe = np.where(np.isfinite(mrms1), np.maximum(mrms1, 0.0), 0.0).astype(np.float32) if mrms1 is not None else None
+    m3_safe = np.where(np.isfinite(mrms3), np.maximum(mrms3, 0.0), 0.0).astype(np.float32) if mrms3 is not None else None
+    urb_safe = np.where(np.isfinite(urban), urban, 0.0).astype(np.float32) if urban is not None else None
+    is_high_urban = (urb_safe >= 35.0) if urb_safe is not None else np.zeros((NY, NX), dtype=bool)
+    mrms_active = (m1_safe >= 0.25) if m1_safe is not None else np.zeros((NY, NX), dtype=bool)
+    mrms_heavy = np.zeros((NY, NX), dtype=bool)
+    if m1_safe is not None:
+        mrms_heavy |= (m1_safe >= 0.75)
+    if m3_safe is not None:
+        mrms_heavy |= (mrms_active & (m3_safe >= 1.75))
+    mrms_ongoing_intense = (m1_safe >= 1.10) if m1_safe is not None else np.zeros((NY, NX), dtype=bool)
+
     for mem in members:
         lag_h = int(mem.get("lag_h", 3))
         # HREF-style age weighting: newest cycles 1.0, mid-lag 0.875, oldest lagged runs 0.75
@@ -961,31 +973,43 @@ def _evaluate_window(
         p6 = np.sum(h_grids, axis=0)
         # Rolling 3-hr max inside the 6-hr forecast window
         r3_stack = [h_grids[i] + h_grids[i + 1] + h_grids[i + 2] for i in range(4)]
-        # On 0-6h window, fuse recent MRMS QPE ONLY where incoming f01+f02 rain >= 0.35" (ongoing storm)
+        # On 0-6h window, fuse recent MRMS QPE where CAM shows local rain (>=0.35"),
+        # ongoing heavy MRMS has nearby CAM continuation (>=0.15" within ~40 km),
+        # or intense active radar rainfall (>=1.10"/hr box avg) is underway.
+        p1_eff = p1
         if include_mrms_blend:
-            active_in = (h_grids[0] + h_grids[1]) >= 0.35
-            if mrms1 is not None:
-                r3_stack.append(np.where(active_in, mrms1 + h_grids[0] + h_grids[1], 0.0))
-            if mrms3 is not None:
-                r3_stack.append(np.where(active_in, 0.67 * mrms3 + h_grids[0], 0.0))
+            f02 = h_grids[0] + h_grids[1]
+            f02_nb = ndimage.maximum_filter(f02, footprint=_disk40)
+            active_in = (f02 >= 0.35) | (mrms_heavy & (f02_nb >= 0.15)) | mrms_ongoing_intense
+            if m1_safe is not None:
+                p1_eff = np.maximum(p1, np.where(active_in, m1_safe, 0.0)).astype(np.float32)
+                r3_stack.append(np.where(active_in, m1_safe + f02, 0.0))
+            if m3_safe is not None:
+                r3_stack.append(np.where(active_in, 0.67 * m3_safe + h_grids[0], 0.0))
         p3 = np.max(np.stack(r3_stack, axis=0), axis=0)
         p6_eff = np.maximum(p6, p3)
 
         ratios = [np.zeros((NY, NX), dtype=np.float32)]
         if ffg1 is not None:
-            ratios.append(np.where((ffg1 > 0.25) & np.isfinite(ffg1), p1 / ffg1, 0.0))
+            ratios.append(np.where((ffg1 > 0.25) & np.isfinite(ffg1), p1_eff / ffg1, 0.0))
         if ffg3 is not None:
             ratios.append(np.where((ffg3 > 0.35) & np.isfinite(ffg3), p3 / ffg3, 0.0))
         if ffg6 is not None:
             ratios.append(np.where((ffg6 > 0.45) & np.isfinite(ffg6), p6_eff / ffg6, 0.0))
         ffg_rat = np.max(np.stack(ratios, axis=0), axis=0).astype(np.float32)
 
-        # CONUS-only member flash-flood trigger: >=75% FFG (with >=0.60" rain) OR heavy rain (3h>=1.50" or 6h>=2.25")
-        trig = conus_land & (((ffg_rat >= 0.75) & (p6 >= 0.50)) | ((p3 >= 1.50) & (p6 >= 0.75)) | (p6 >= 2.25))
+        # CONUS-only member flash-flood trigger (using MRMS-fused p6_eff + dense-urban impervious runoff sensitivity)
+        urban_trig = is_high_urban & (((ffg_rat >= 0.60) & (p6_eff >= 0.60)) | ((p3 >= 1.25) & (p6_eff >= 0.75)))
+        trig = conus_land & (
+            ((ffg_rat >= 0.75) & (p6_eff >= 0.50))
+            | ((p3 >= 1.50) & (p6_eff >= 0.75))
+            | (p6_eff >= 2.25)
+            | urban_trig
+        )
         exceed_cnt += w_age * trig.astype(np.float32)
-        ffg100_cnt += w_age * (conus_land & (ffg_rat >= 1.0) & (p6 >= 0.60)).astype(np.float32)
+        ffg100_cnt += w_age * (conus_land & (ffg_rat >= 1.0) & (p6_eff >= 0.60)).astype(np.float32)
 
-        mem_1h_list.append(p1)
+        mem_1h_list.append(p1_eff)
         mem_3h_list.append(p3)
         mem_6h_list.append(p6_eff)
         mem_ffg_ratio_list.append(ffg_rat)
@@ -997,8 +1021,11 @@ def _evaluate_window(
     w_arr = np.asarray(mem_weights, dtype=np.float64)
     exceed_prob = (100.0 * exceed_cnt / w_sum).astype(np.float32)
     ffg100_prob = (100.0 * ffg100_cnt / w_sum).astype(np.float32)
-    # Neighborhood smoothing (~20 km sigma), masked back to CONUS land
-    exceed_smooth = np.where(conus_land, ndimage.gaussian_filter(exceed_prob, sigma=1.4), 0.0).astype(np.float32)
+    # Land-normalized neighborhood smoothing (~20 km sigma) so ocean zeros never dilute coastal cities
+    land_f = conus_land.astype(np.float32)
+    land_w = ndimage.gaussian_filter(land_f, sigma=1.4)
+    exceed_num = ndimage.gaussian_filter(exceed_prob * land_f, sigma=1.4)
+    exceed_smooth = np.where(conus_land & (land_w > 1e-4), exceed_num / np.maximum(land_w, 1e-4), 0.0).astype(np.float32)
 
     q3_stack = np.stack(mem_3h_list, axis=0)
     q6_stack = np.stack(mem_6h_list, axis=0)
@@ -1020,8 +1047,22 @@ def _evaluate_window(
         for y, x in zip(hy, hx)
     ]
 
-    # Cluster contiguous corridors where smoothed TLE exceedance >= 25% (or >=3 members)
-    seed_mask = exceed_smooth >= 25.0
+    # Active radar/urban nowcast seed (0-6h only): catches stalled coastal/urban rainbands underdone by CAMs
+    nowcast_seed = np.zeros((NY, NX), dtype=bool)
+    if include_mrms_blend and m1_safe is not None:
+        mrms_ffg3_rat = (
+            np.where((ffg3 > 0.35) & np.isfinite(ffg3), m3_safe / ffg3, 0.0)
+            if (m3_safe is not None and ffg3 is not None)
+            else np.zeros((NY, NX), dtype=np.float32)
+        )
+        nowcast_seed = conus_land & (m1_safe >= 0.75) & (
+            (mrms_ffg3_rat >= 0.70)
+            | (is_high_urban & ((m3_safe >= 1.75) if m3_safe is not None else False))
+            | (is_high_urban & (m1_safe >= 1.25))
+        )
+
+    # Cluster contiguous corridors where smoothed TLE exceedance >= 25% (or active urban/FFG nowcast seed)
+    seed_mask = (exceed_smooth >= 25.0) | nowcast_seed
     # Close tiny 1-2 pixel gaps so split convective bands stay one coherent MPD corridor
     seed_closed = ndimage.binary_closing(seed_mask, structure=np.ones((3, 3)))
     labeled, n_comp = ndimage.label(seed_closed, structure=np.ones((3, 3)))
@@ -1029,9 +1070,12 @@ def _evaluate_window(
     raw_clusters: List[Tuple[float, np.ndarray, np.ndarray]] = []
     for cid in range(1, n_comp + 1):
         ys, xs = np.where((labeled == cid) & seed_mask)
-        if len(ys) < 4:
+        has_urban_or_nowcast = bool(np.any(is_high_urban[ys, xs]) or np.any(nowcast_seed[ys, xs]))
+        min_pix = 2 if has_urban_or_nowcast else 4
+        if len(ys) < min_pix:
             continue
-        score = float(np.max(exceed_smooth[ys, xs]) * (1.0 + 0.12 * math.log1p(len(ys))))
+        peak_sig = max(float(np.max(exceed_smooth[ys, xs])), 35.0 if np.any(nowcast_seed[ys, xs]) else 0.0)
+        score = float(peak_sig * (1.0 + 0.12 * math.log1p(len(ys))))
         raw_clusters.append((score, ys, xs))
 
     raw_clusters.sort(key=lambda x: -x[0])
@@ -1078,7 +1122,7 @@ def _evaluate_window(
     for rank_i, c_item in enumerate(built_clusters, start=1):
         ys, xs, poly, n_sub = c_item["ys"], c_item["xs"], c_item["poly"], c_item["n_sub"]
         pmask = _mask_for_polygon_fast(poly) & conus_land
-        if int(pmask.sum()) < 4:
+        if int(pmask.sum()) < 2:
             continue
 
         # Fetch live context once per candidate polygon
