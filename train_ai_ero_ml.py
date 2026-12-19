@@ -70,6 +70,10 @@ FEATURE_COLS = [
     "upslope_flux_max",
     "lapse_850_500_c",
     "flow_700_500_kt",
+    "pwat_pct_norm_max",
+    "pwat_anom_in_max",
+    "pwat_anom_x_lapse",
+    "pwat_anom_x_ivt",
 ]
 
 
@@ -124,6 +128,10 @@ def corridor_to_feature_row(cor: Dict[str, Any], day_num: int, valid_start_utc: 
         "upslope_flux_max": _f(syn.get("upslope_flux_max")),
         "lapse_850_500_c": _f(syn.get("lapse_850_500_c")),
         "flow_700_500_kt": _f(syn.get("flow_700_500_kt")),
+        "pwat_pct_norm_max": _f(syn.get("pwat_pct_norm_max"), float("nan")),
+        "pwat_anom_in_max": _f(syn.get("pwat_anom_in_max"), float("nan")),
+        "pwat_anom_x_lapse": _f(syn.get("pwat_anom_x_lapse"), float("nan")),
+        "pwat_anom_x_ivt": _f(syn.get("pwat_anom_x_ivt"), float("nan")),
     }
 
 
@@ -208,12 +216,33 @@ def fit_and_evaluate(df: pd.DataFrame, save_bundle: bool = True) -> Dict[str, An
         MODEL_DIR.mkdir(parents=True, exist_ok=True)
         joblib.dump(bundle, OUT_MODEL_PATH)
 
-    return {"n_corridors": int(len(df)), "oof_det": m_det, "oof_ml": m_ml, "production_ready": improved}
+    # Regime-stratified OOF diagnostics (mirrors Stage 2 MPD regime validation framework)
+    reg_df = df.loc[vm].reset_index(drop=True)
+    y_ev = y[vm]
+    reg_masks = {
+        "DAY_1_2": reg_df["day_num"].to_numpy() <= 2.0,
+        "DAY_3_5": reg_df["day_num"].to_numpy() >= 3.0,
+        "HIGH_SLOPE_TERR": reg_df["slope_max_m_km"].to_numpy() >= 10.0,
+        "URBAN_METRO": reg_df["peak_urban_pct"].to_numpy() >= 20.0,
+        "WARM_SEASON": reg_df["doy_cos"].to_numpy() < 0.0,
+        "COOL_SEASON": reg_df["doy_cos"].to_numpy() >= 0.0,
+    }
+    regime_scores: Dict[str, Any] = {}
+    for rk, rm in reg_masks.items():
+        if int(rm.sum()) >= 8 and len(np.unique(y_ev[rm])) == 2:
+            regime_scores[rk] = {
+                "n": int(rm.sum()),
+                "det_brier": full_prob_metrics(y_ev[rm], p_det[rm], ref_rate)["brier"],
+                "ml_brier": full_prob_metrics(y_ev[rm], oof_cal[rm], ref_rate)["brier"],
+                "ml_auc": full_prob_metrics(y_ev[rm], oof_cal[rm], ref_rate)["roc_auc"],
+            }
+
+    return {"n_corridors": int(len(df)), "oof_det": m_det, "oof_ml": m_ml, "regimes": regime_scores, "production_ready": improved}
 
 
 def predict_corridor_prob(bundle: Dict[str, Any], cor: Dict[str, Any], day_num: int, valid_start_utc: str) -> float:
     row = corridor_to_feature_row(cor, day_num, valid_start_utc)
-    X = pd.DataFrame([row]).reindex(columns=bundle["feature_cols"], fill_value=0.0)
+    X = pd.DataFrame([row]).reindex(columns=bundle["feature_cols"], fill_value=np.nan)
     raw = float(np.mean([m.predict_proba(X)[0, 1] for m in bundle["estimators"]]))
     cal = bundle.get("calibrator")
     prob = float(cal.predict_proba(np.array([raw]))[0]) if cal is not None else raw
@@ -247,7 +276,7 @@ def main() -> None:
                 "peak_urban_pct": float(rng.uniform(0.0, 65.0)), "cal_prob_2in_pct": raw_p,
                 "aifs_ens": {"p50_in": 1.2, "p75_in": 1.8, "p90_in": 2.4, "p95_in": 2.9, "spread_in": 1.5},
                 "aigefs": {"p50_in": 1.3, "p75_in": 2.0, "p90_in": 2.8, "p95_in": 3.4, "spread_in": 1.9},
-                "synoptics": {"ari5_min_in": 3.2, "ari5_prob_pct": ari5_p, "slope_max_m_km": 6.0, "pwat_max_in": pwat, "ivt850_max": 300.0, "upslope_flux_max": ups, "lapse_850_500_c": 22.0, "flow_700_500_kt": 30.0},
+                "synoptics": {"ari5_min_in": 3.2, "ari5_prob_pct": ari5_p, "slope_max_m_km": 6.0, "pwat_max_in": pwat, "ivt850_max": 300.0, "upslope_flux_max": ups, "lapse_850_500_c": 22.0, "flow_700_500_kt": 30.0, "pwat_pct_norm_max": round(100.0 * pwat / 1.15, 1), "pwat_anom_in_max": round(pwat - 1.15, 3), "pwat_anom_x_lapse": round(max(0.0, pwat - 1.15) * 6.5, 3), "pwat_anom_x_ivt": round(max(0.0, pwat - 1.15) * 300.0, 1)},
             }
             r = corridor_to_feature_row(cor, (i % 5) + 1, f"2026-06-{(i % 28) + 1:02d}T12:00Z")
             r["valid_date"] = f"2026-06-{(i % 28) + 1:02d}"

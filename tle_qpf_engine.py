@@ -1,6 +1,6 @@
 """
 tle_qpf_engine.py — Live 12-Member (6-HRRR + 6-RRFS) Time-Lagged Ensemble
-QPF + WPC 5km FFG + MRMS QPE Ingestion & Stage 2 v2.1 MPD Recommender Engine.
+QPF + WPC 5km FFG + MRMS QPE Ingestion & Stage 2 v3.0 MPD Recommender Engine.
 
 Run standalone:  python tle_qpf_engine.py
 Imported by:     metwatch_web.py (hourly background recommender worker)
@@ -53,10 +53,10 @@ NCELLS = NY * NX
 LAT_CENTERS = LAT_MIN + (np.arange(NY) + 0.5) * DDEG
 LON_CENTERS = LON_MIN + (np.arange(NX) + 0.5) * DDEG
 
-# Stage 2 v2.1 operational alert thresholds (%)
-THR_ANY = 44.0
-THR_CON = 32.0
-THR_FFE = 11.0
+# Stage 2 v3.0 operational alert thresholds (%)
+THR_ANY = 37.0
+THR_CON = 37.0
+THR_FFE = 14.0
 
 
 def _http_get(url: str, timeout: int = 12, byte_range: Optional[str] = None, retries: int = 2) -> Optional[requests.Response]:
@@ -663,7 +663,7 @@ def fetch_historical_alerts_at(target_utc: datetime, is_historical: bool = True)
 
 
 # ---------------------------------------------------------------------------
-# Candidate Polygon Clustering & Stage 2 v2.1 Member-by-Member Scoring
+# Candidate Polygon Clustering & Stage 2 v3.0 Member-by-Member Scoring
 # ---------------------------------------------------------------------------
 def _format_wpc_latlon(poly: Polygon) -> str:
     coords = list(poly.exterior.coords)[:-1]
@@ -906,6 +906,102 @@ def fetch_live_hrrr_soil_0p1(t0_utc: datetime) -> Dict[str, Any]:
     return {"mstav_pct": None, "cycle_utc": "Unavailable"}
 
 
+
+
+def _clean_num(val: Any, ndigits: int = 2) -> Optional[float]:
+    try:
+        f = float(val)
+        if math.isfinite(f):
+            return round(f, ndigits)
+    except Exception:
+        pass
+    return None
+
+
+def _safe_fetch_mrms_flash(target_utc: Optional[datetime]) -> Dict[str, Any]:
+    try:
+        import met_hydro_features as _mhf
+        q_dt = (target_utc - timedelta(minutes=10)) if target_utc is not None else None
+        return _mhf.fetch_mrms_flash_0p1(q_dt)
+    except Exception as exc:
+        return {"ok": False, "error": str(exc), "timestamps": {}, "grids_max": {}, "grids_mean": {}}
+
+
+def _safe_fetch_hrrr_env(target_utc: Optional[datetime]) -> Dict[str, Any]:
+    try:
+        import met_hydro_features as _mhf
+        q_dt = (target_utc - timedelta(minutes=45)) if target_utc is not None else None
+        return _mhf.fetch_hrrr_f00_env_0p1(q_dt)
+    except Exception as exc:
+        return {"ok": False, "error": str(exc), "cycle_utc": None, "grids": {}}
+
+
+def _safe_fetch_lightningcast(target_utc: Optional[datetime]) -> Dict[str, Any]:
+    try:
+        import met_hydro_features as _mhf
+        return _mhf.fetch_lightningcast_v2(target_utc)
+    except Exception as exc:
+        return {"ok": False, "error": str(exc), "timestamps": {}, "feature_count": 0, "geoms_probs": [], "geojson": {"type": "FeatureCollection", "features": []}}
+
+
+def _extract_candidate_mhf_telemetry(
+    poly: Polygon,
+    flash_res: Optional[Dict[str, Any]],
+    hrrr_env: Optional[Dict[str, Any]],
+    lc_res: Optional[Dict[str, Any]],
+) -> Tuple[Dict[str, Any], Dict[str, Any], Dict[str, Any]]:
+    """Extracts JSON-safe FLASH, HRRR f00 mesoscale, and LightningCast v2 telemetry via met_hydro_features."""
+    import met_hydro_features as _mhf
+
+    raw = _mhf.extract_polygon_flash_hrrr_features(poly, flash_res, hrrr_env)
+    lc = _mhf.score_polygon_lightningcast_v2(poly, lc_res)
+
+    crest = _clean_num(raw.get("flash_crest_max"), 2)
+    ffg_mx = _clean_num(raw.get("flash_ffgmax_max"), 0)
+    ari_mx = _clean_num(raw.get("flash_arimax_max"), 1)
+    soil_m = _clean_num(raw.get("flash_soil_mean"), 0)
+    soil_x = _clean_num(raw.get("flash_soil_max"), 0)
+
+    if crest is None and ffg_mx is None and soil_m is None:
+        fl_flag = "NA"
+    elif (crest is not None and crest >= 5.0) or (ffg_mx is not None and ffg_mx >= 100.0) or (ari_mx is not None and ari_mx >= 10.0):
+        fl_flag = "EXTREME"
+    elif (crest is not None and crest >= 2.0) or (ffg_mx is not None and ffg_mx >= 75.0) or (ari_mx is not None and ari_mx >= 2.0):
+        fl_flag = "HIGH"
+    elif (crest is not None and crest >= 0.75) or (ffg_mx is not None and ffg_mx >= 40.0) or (soil_m is not None and soil_m >= 70.0):
+        fl_flag = "ELEVATED"
+    else:
+        fl_flag = "LOW"
+
+    flash_hydro = {
+        "flag": fl_flag,
+        "valid_frac_pct": _clean_num(raw.get("flash_valid_frac"), 0),
+        "crest_max": crest,
+        "crest_p90": _clean_num(raw.get("flash_crest_p90"), 2),
+        "soil_mean_pct": soil_m,
+        "soil_max_pct": soil_x,
+        "ffgmax_max_pct": ffg_mx,
+        "arimax_max_yr": ari_mx,
+    }
+    meso_env = {
+        "cycle_utc": (hrrr_env or {}).get("cycle_utc") or "Unavailable",
+        "pwat_mm_max": _clean_num(raw.get("hrrr_pwat_mm_max"), 1),
+        "pwat_pct_max": _clean_num(raw.get("hrrr_pwat_pct_max"), 0),
+        "pwat_anom_mm_max": _clean_num(raw.get("hrrr_pwat_anom_mm_max"), 1),
+        "mucape_max": _clean_num(raw.get("hrrr_mucape_max"), 0),
+        "mucin_p10": _clean_num(raw.get("hrrr_mucin_p10"), 0),
+        "wcd_m_p90": _clean_num(raw.get("hrrr_wcd_m_p90"), 0),
+        "mfc850_max": _clean_num(raw.get("hrrr_mfc850_max"), 2),
+        "sfc_mfc_max": _clean_num(raw.get("hrrr_sfc_mfc_max"), 2),
+        "sfc_conv_max": _clean_num(raw.get("hrrr_sfc_conv_max"), 1),
+        "omega700_min": _clean_num(raw.get("hrrr_omega700_min"), 2),
+        "llj850_kt_max": _clean_num(raw.get("hrrr_llj850_kt_max"), 1),
+        "corfidi_kt_min": _clean_num(raw.get("hrrr_corfidi_kt_min"), 1),
+        "pwat_cape_force_max": _clean_num(raw.get("hrrr_pwat_cape_force_max"), 2),
+    }
+    return flash_hydro, meso_env, lc
+
+
 def _evaluate_window(
     window_id: str,
     window_label: str,
@@ -919,10 +1015,13 @@ def _evaluate_window(
     soil: Optional[Dict[str, Any]] = None,
     urban: Optional[np.ndarray] = None,
     hist_alerts: Optional[Dict[str, List[Any]]] = None,
+    flash_res: Optional[Dict[str, Any]] = None,
+    hrrr_env: Optional[Dict[str, Any]] = None,
+    lc_res: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     Aggregates 12-member TLE grids for one 6-hour valid window (0-6h or 6-12h),
-    clusters high-risk corridors, and scores each candidate across all members via Stage 2 v2.1.
+    clusters high-risk corridors, and scores each candidate across all members via Stage 2 v3.0.
     """
     n_mem = len(members)
     if n_mem == 0:
@@ -1125,9 +1224,29 @@ def _evaluate_window(
         if int(pmask.sum()) < 2:
             continue
 
-        # Fetch live context once per candidate polygon
+        # Fetch live/replay context once per candidate polygon (+ pre-fetched v3 NLCD/FLASH/HRRR features)
+        _is_hist_scan = bool(hist_alerts is not None and hist_alerts.get("is_historical", True))
+        _scan_t0 = (start_dt - timedelta(hours=6)) if window_id == "PRE_STAGE_6_12H" else start_dt
         ufvs_ctx = mw_mod.get_ufvs_calibration_context(poly)
-        hyd_ctx = mw_mod.extract_live_stage2_context(poly)
+        hyd_ctx = mw_mod.extract_live_stage2_context(poly, valid_utc=_scan_t0 if _is_hist_scan else None)
+        if urban is not None:
+            try:
+                from train_stage2_flash_hrrr import extract_polygon_nlcd_0p1_features as _ext_nlcd01
+                hyd_ctx.update(_ext_nlcd01(poly, urban))
+            except Exception:
+                pass
+        if (flash_res and flash_res.get("ok")) or (hrrr_env and hrrr_env.get("ok")):
+            try:
+                import met_hydro_features as _mhf
+                hyd_ctx.update(
+                    _mhf.extract_polygon_flash_hrrr_features(
+                        poly,
+                        flash_res if isinstance(flash_res, dict) else {"ok": False},
+                        hrrr_env if isinstance(hrrr_env, dict) else {"ok": False},
+                    )
+                )
+            except Exception:
+                pass
         if hist_alerts is not None and hist_alerts.get("is_historical", True):
             act_ffw = {"active_ffw_count": sum(1 for g in hist_alerts.get("ffw_geoms", []) if poly.intersects(g))}
             act_mpd = {"active_mpd_count": sum(1 for g in hist_alerts.get("mpd_geoms", []) if poly.intersects(g))}
@@ -1140,7 +1259,7 @@ def _evaluate_window(
             sum(1 for g in p3h_geoms if poly.intersects(g)),
         )
 
-        # Score EVERY TLE member individually through Stage 2 v2.1 (no QPF smearing!)
+        # Score EVERY TLE member individually through Stage 2 v3.0 (no QPF smearing!)
         any_probs, con_probs, ffe_probs = [], [], []
         hrrr_any, rrfs_any = [], []
         m_p1s, m_p3s, m_p6maxs, m_p6means, m_a1s, m_ffg_rats = [], [], [], [], [], []
@@ -1181,6 +1300,7 @@ def _evaluate_window(
                 qpf_override=qpf_ov,
                 hydro_ctx=hyd_ctx,
                 compute_shap=False,
+                valid_utc=start_dt,
             )
             pa = float((ml.get("any_ffw") or {}).get("prob_pct", 0.0))
             pc = float((ml.get("con_ffe") or {}).get("prob_pct", 0.0))
@@ -1253,6 +1373,7 @@ def _evaluate_window(
                 active_ffw_count=act_ffw.get("active_ffw_count", 0),
                 active_mpd_count=act_mpd.get("active_mpd_count", 0),
                 qpf_override=_med_ov, hydro_ctx=hyd_ctx, compute_shap=True,
+                valid_utc=start_dt,
             )
             cand_shap_primary = ((_ml_shap.get("shap_drivers") or {}).get("primary") or [])[:3]
         except Exception:
@@ -1405,6 +1526,13 @@ def _evaluate_window(
         except Exception:
             wn3_stack_info = {"status": "DORMANT", "active": False}
 
+        try:
+            flash_hydro_info, meso_env_info, lc_v2_info = _extract_candidate_mhf_telemetry(poly, flash_res, hrrr_env, lc_res)
+        except Exception:
+            flash_hydro_info = {"flag": "NA"}
+            meso_env_info = {"cycle_utc": "Unavailable"}
+            lc_v2_info = {"lc_max_prob_pct": 0, "lc_hits": 0, "lc_status": "UNAVAILABLE"}
+
         candidates.append(
             {
                 "id": f"{window_id}_{rank_i}",
@@ -1478,6 +1606,9 @@ def _evaluate_window(
                     "med_training_hrs": med_training_hrs,
                     "max_tle_exceed_pct": round(float(np.max(exceed_prob[pmask])), 1),
                 },
+                "flash_hydro": flash_hydro_info,
+                "meso_env": meso_env_info,
+                "lightningcast": lc_v2_info,
                 "wn3_stack": wn3_stack_info,
                 "latlon_wpc": _format_wpc_latlon(poly),
                 "geojson": {"type": "Feature", "geometry": mapping(poly), "properties": {}},
@@ -1568,7 +1699,7 @@ def run_tle_recommender(
 
     # 1. Parallel discovery of HRRR/RRFS cycles + WPC 5km FFG + MRMS + HRRR Soil + NLCD Urban (+ hist alerts)
     hist_t = t0_utc if is_historical else None
-    with ThreadPoolExecutor(max_workers=7) as ex:
+    with ThreadPoolExecutor(max_workers=10) as ex:
         f_hrrr = ex.submit(_discover_cycles, "HRRR", t0_utc, 6)
         f_rrfs = ex.submit(_discover_cycles, "RRFS", t0_utc, 6)
         f_ffg = ex.submit(fetch_live_wpc_ffg_0p1, hist_t)
@@ -1576,6 +1707,9 @@ def run_tle_recommender(
         f_soil = ex.submit(fetch_live_hrrr_soil_0p1, t0_utc)
         f_urb = ex.submit(load_or_fetch_nlcd_urban_0p1)
         f_alerts = ex.submit(fetch_historical_alerts_at, t0_utc, is_historical)
+        f_flash = ex.submit(_safe_fetch_mrms_flash, hist_t)
+        f_henv = ex.submit(_safe_fetch_hrrr_env, hist_t)
+        f_lc = ex.submit(_safe_fetch_lightningcast, hist_t)
         hrrr_cycles = f_hrrr.result()
         rrfs_cycles = f_rrfs.result()
         ffg = f_ffg.result()
@@ -1583,6 +1717,9 @@ def run_tle_recommender(
         soil = f_soil.result()
         urban = f_urb.result()
         hist_alerts = f_alerts.result() if f_alerts is not None else None
+        flash_res = f_flash.result()
+        hrrr_env = f_henv.result()
+        lc_res = f_lc.result()
 
     all_cycles = hrrr_cycles + rrfs_cycles
     if verbose:
@@ -1664,6 +1801,9 @@ def run_tle_recommender(
         soil=soil,
         urban=urban,
         hist_alerts=hist_alerts,
+        flash_res=flash_res,
+        hrrr_env=hrrr_env,
+        lc_res=lc_res,
     )
     win_6_12 = _evaluate_window(
         "PRE_STAGE_6_12H",
@@ -1678,6 +1818,9 @@ def run_tle_recommender(
         soil=soil,
         urban=urban,
         hist_alerts=hist_alerts,
+        flash_res=flash_res,
+        hrrr_env=hrrr_env,
+        lc_res=lc_res,
     )
 
     elapsed = round(time.time() - t_start, 2)
@@ -1694,7 +1837,14 @@ def run_tle_recommender(
             "mrms_3h_utc": mrms.get("mrms_3h_utc", "Unavailable"),
             "hrrr_soil_utc": soil.get("cycle_utc", "Unavailable"),
             "nlcd_urban_ready": urban is not None,
+            "mrms_flash_ok": bool(flash_res.get("ok")),
+            "mrms_flash_utc": (flash_res.get("timestamps") or {}).get("CREST_MAXUNITSTREAMFLOW", "Unavailable"),
+            "hrrr_env_utc": hrrr_env.get("cycle_utc") or "Unavailable",
+            "lightningcast_ok": bool(lc_res.get("ok")),
+            "lightningcast_utc": next(iter((lc_res.get("timestamps") or {}).values()), "Unavailable"),
+            "lightningcast_count": int(lc_res.get("feature_count", 0)),
         },
+        "lightningcast_geojson": lc_res.get("geojson") if lc_res.get("ok") else {"type": "FeatureCollection", "features": []},
         "windows": {
             "ACT_NOW_0_6H": win_0_6,
             "PRE_STAGE_6_12H": win_6_12,

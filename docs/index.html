@@ -432,6 +432,13 @@ details.adv-drawer > summary::-webkit-details-marker { display:none; }
           </label>
           <span id="tleValidSpan" style="color:#6fd3ff;font-weight:700;">--</span>
         </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;color:#b8d0e0;margin-bottom:3px;">
+          <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
+            <input type="checkbox" id="chk-lcOverlay" checked onchange="renderTleOnMap()" style="margin:0;accent-color:#ffca28;" />
+            LightningCast v2 Contours (GOES ABI+MRMS)
+          </label>
+          <span id="lcMetaSpan" style="color:#ffd54f;font-weight:700;">--</span>
+        </div>
         <div style="margin:5px 0 4px 0;padding:5px 6px;background:#071019;border:1px solid rgba(255,255,255,0.08);border-radius:4px;font-size:9.8px;color:#9fb8ca;">
           <div style="margin-bottom:3px;"><b style="color:#d4ecff;">Map Shading:</b> % of TLE members &ge;75% FFG (&ge;0.5&quot;) or heavy rain (3h&ge;1.5&quot; / 6h&ge;2.25&quot;)</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
@@ -487,17 +494,17 @@ details.adv-drawer > summary::-webkit-details-marker { display:none; }
           <div class="metric">
             <div class="lbl">P(ANY FFW)</div>
             <div class="val" id="mlAnyVal">--</div>
-            <div class="subv" id="mlAnySub">@44%</div>
+            <div class="subv" id="mlAnySub">@37%</div>
           </div>
           <div class="metric">
             <div class="lbl">P(CON+FFE)</div>
             <div class="val" id="mlConVal">--</div>
-            <div class="subv" id="mlConSub">@32%</div>
+            <div class="subv" id="mlConSub">@37%</div>
           </div>
           <div class="metric">
             <div class="lbl">P(FFE)</div>
             <div class="val" id="mlFfeVal">--</div>
-            <div class="subv" id="mlFfeSub">@11%</div>
+            <div class="subv" id="mlFfeSub">@14%</div>
           </div>
         </div>
         <div class="kv" style="margin-top:6px;"><span>Input Source</span><strong id="mlSrcVal" style="color:#6fd3ff;">--</strong></div>
@@ -730,12 +737,12 @@ details.adv-drawer > summary::-webkit-details-marker { display:none; }
             <span class="fld-lbl">Stage 2 ML Hindcast (Obs PARDIG &middot; LOYO)</span>
             <select id="mlFilter" onchange="renderReplayLayer()">
               <option value="ALL">All Stage 2 ML Scores</option>
-              <option value="ANY_ALERT">ML Any-FFW Alert (&ge;44%)</option>
-              <option value="CON_ALERT">ML High-Impact Con+FFE (&ge;32%)</option>
-              <option value="FFE_ALERT">ML FFE Risk Alert (&ge;11%)</option>
+              <option value="ANY_ALERT">ML Any-FFW Alert (&ge;37%)</option>
+              <option value="CON_ALERT">ML High-Impact Con+FFE (&ge;37%)</option>
+              <option value="FFE_ALERT">ML FFE Risk Alert (&ge;14%)</option>
               <option value="FFE_EXTREME">ML Extreme FFE Risk (&ge;20%)</option>
-              <option value="ML_MISS_HIGH">Audit: Obs Con+/FFE Missed by ML (&lt;32%)</option>
-              <option value="ML_FA_HIGH">Audit: ML High-Impact False Alarm (&ge;32%)</option>
+              <option value="ML_MISS_HIGH">Audit: Obs Con+/FFE Missed by ML (&lt;37%)</option>
+              <option value="ML_FA_HIGH">Audit: ML High-Impact False Alarm (&ge;37%)</option>
             </select>
           </div>
 
@@ -1492,9 +1499,9 @@ function clearEvaluation() {
   ].forEach(id => setTxt(id, "--"));
   ["ffg1m", "ffg3m", "ffg6m"].forEach(id => setTxt(id, "mean --"));
   ["mlAnyVal", "mlConVal", "mlFfeVal"].forEach(resetCol);
-  setTxt("mlAnySub", "@44%");
-  setTxt("mlConSub", "@32%");
-  setTxt("mlFfeSub", "@11%");
+  setTxt("mlAnySub", "@37%");
+  setTxt("mlConSub", "@37%");
+  setTxt("mlFfeSub", "@14%");
 
   const scars = document.getElementById("scarList");
   if (scars) scars.innerHTML = "";
@@ -1627,18 +1634,18 @@ function _mlProbColor(pct, tier) {
   if (pct == null || !Number.isFinite(pct)) return "#e8f2fa";
   if (tier === "ffe") {
     if (pct >= 20) return "#ff00ff";
-    if (pct >= 11) return "#ff4d4d";
+    if (pct >= 14) return "#ff4d4d";
     if (pct >= 5) return "#ff9800";
     return "#69f0ae";
   }
   if (tier === "con") {
     if (pct >= 60) return "#ff00ff";
-    if (pct >= 32) return "#ff4d4d";
+    if (pct >= 37) return "#ff4d4d";
     if (pct >= 18) return "#ff9800";
     return "#69f0ae";
   }
   if (pct >= 70) return "#ff4d4d";
-  if (pct >= 44) return "#ff9800";
+  if (pct >= 37) return "#ff9800";
   return "#69f0ae";
 }
 
@@ -2036,22 +2043,22 @@ function showReplayDetail(feat, zoomTo = true) {
     <div class="kv"><span>Area &ge;1" / &ge;2"</span><strong>${p.pardig_frac_ge_1in_pct}% / ${p.pardig_frac_ge_2in_pct}%</strong></div>
     ${p.ml_any_pct != null ? `
     <div style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.08);">
-      <div class="fld-lbl" style="margin-bottom:4px;">Stage 2 ML Hindcast (LOYO Out-of-Sample)</div>
+      <div class="fld-lbl" style="margin-bottom:4px;">Stage 2 ML Hindcast (${p.ml_model_ver || 'v3.0'} LOYO Out-of-Sample)</div>
       <div class="grid3">
         <div class="metric">
           <div class="lbl">P(ANY FFW)</div>
           <div class="val" style="font-size:13px;color:${_mlProbColor(Number(p.ml_any_pct), 'any')};">${Number(p.ml_any_pct).toFixed(1)}%</div>
-          <div class="subv">${Number(p.ml_any_pct) >= 44 ? 'ALERT' : 'below'} @44%</div>
+          <div class="subv">${Number(p.ml_any_pct) >= 37 ? 'ALERT' : 'below'} @37%</div>
         </div>
         <div class="metric">
           <div class="lbl">P(CON+FFE)</div>
           <div class="val" style="font-size:13px;color:${_mlProbColor(Number(p.ml_con_pct), 'con')};">${Number(p.ml_con_pct).toFixed(1)}%</div>
-          <div class="subv">${Number(p.ml_con_pct) >= 32 ? 'HIGH-IMP' : 'below'}${p.ml_con_mode === 'PRE_IBW_OOS' ? ' (pre-IBW)' : ' @32%'}</div>
+          <div class="subv">${Number(p.ml_con_pct) >= 37 ? 'HIGH-IMP' : 'below'}${p.ml_con_mode === 'PRE_IBW_OOS' ? ' (pre-IBW)' : ' @37%'}</div>
         </div>
         <div class="metric">
           <div class="lbl">P(FFE)</div>
           <div class="val" style="font-size:13px;color:${_mlProbColor(Number(p.ml_ffe_pct), 'ffe')};">${Number(p.ml_ffe_pct).toFixed(1)}%</div>
-          <div class="subv">${Number(p.ml_ffe_pct) >= 11 ? 'FFE RISK' : 'below'} @11%</div>
+          <div class="subv">${Number(p.ml_ffe_pct) >= 14 ? 'FFE RISK' : 'below'} @14%</div>
         </div>
       </div>
       <div class="kv" style="margin-top:5px;"><span>Area / ETOPO5 Relief</span><strong>${p.s2_area_km2 != null ? Math.round(Number(p.s2_area_km2)).toLocaleString() : '--'} km\u00b2 / ${p.s2_relief_m != null ? Math.round(Number(p.s2_relief_m)) : '--'}m</strong></div>
@@ -2179,12 +2186,12 @@ function renderReplayLayer(fitMap = false) {
       if (p.ml_any_pct == null) return false;
       const ma = Number(p.ml_any_pct), mc = Number(p.ml_con_pct), mf = Number(p.ml_ffe_pct);
       const isHi = (tier === "CONSIDERABLE" || tier === "EMERGENCY");
-      if (mlF === "ANY_ALERT" && ma < 44) return false;
-      if (mlF === "CON_ALERT" && mc < 32) return false;
-      if (mlF === "FFE_ALERT" && mf < 11) return false;
+      if (mlF === "ANY_ALERT" && ma < 37) return false;
+      if (mlF === "CON_ALERT" && mc < 37) return false;
+      if (mlF === "FFE_ALERT" && mf < 14) return false;
       if (mlF === "FFE_EXTREME" && mf < 20) return false;
-      if (mlF === "ML_MISS_HIGH" && !(isHi && mc < 32)) return false;
-      if (mlF === "ML_FA_HIGH" && !(!isHi && mc >= 32)) return false;
+      if (mlF === "ML_MISS_HIGH" && !(isHi && mc < 37)) return false;
+      if (mlF === "ML_FA_HIGH" && !(!isHi && mc >= 37)) return false;
     }
     if (search && !String(p.mpd_num || "").toLowerCase().includes(search)) return false;
     return true;
@@ -2296,13 +2303,15 @@ var tleActiveWin = "ACT_NOW_0_6H";
 var tlePollTimer = null;
 var tleHeatGroup = null;
 var tleCandGroup = null;
+var tleLcGroup = null;
 
 function _ensureTleGroups() {
   if (!tleHeatGroup && typeof map !== "undefined" && map) {
     tleHeatGroup = L.layerGroup().addTo(map);
     tleCandGroup = L.layerGroup().addTo(map);
+    tleLcGroup = L.layerGroup().addTo(map);
   }
-  return Boolean(tleHeatGroup && tleCandGroup);
+  return Boolean(tleHeatGroup && tleCandGroup && tleLcGroup);
 }
 
 function syncTleMapVisibility(visible) {
@@ -2315,6 +2324,13 @@ function syncTleMapVisibility(visible) {
   } else {
     if (map.hasLayer(tleHeatGroup)) map.removeLayer(tleHeatGroup);
     if (map.hasLayer(tleCandGroup)) map.removeLayer(tleCandGroup);
+  }
+  const chkLc = document.getElementById("chk-lcOverlay");
+  const wantLc = visible && (!chkLc || chkLc.checked);
+  if (wantLc) {
+    if (!map.hasLayer(tleLcGroup)) tleLcGroup.addTo(map);
+  } else {
+    if (map.hasLayer(tleLcGroup)) map.removeLayer(tleLcGroup);
   }
 }
 
@@ -2339,11 +2355,42 @@ function _tleCandColor(tier) {
   return "#4fc3f7";
 }
 
+function _renderLightningCastOnMap(isLiveVis) {
+  if (!_ensureTleGroups()) return;
+  tleLcGroup.clearLayers();
+  const lcSpan = document.getElementById("lcMetaSpan");
+  const lcGj = tlePayload?.lightningcast_geojson;
+  const feats = lcGj?.features || [];
+  if (lcSpan) {
+    const fMeta = tlePayload?.feeds || {};
+    lcSpan.textContent = fMeta.lightningcast_ok ? `${feats.length} contours` : "NA";
+  }
+  const chkLc = document.getElementById("chk-lcOverlay");
+  if (!isLiveVis || !feats.length || (chkLc && !chkLc.checked)) {
+    if (map.hasLayer(tleLcGroup)) map.removeLayer(tleLcGroup);
+    return;
+  }
+  const lcLayer = L.geoJSON(lcGj, {
+    style: feat => {
+      const p = Number(feat?.properties?.PROBABILITY || 0);
+      const col = p >= 50 ? "#ff2e63" : (p >= 25 ? "#ff9800" : "#ffd54f");
+      return { color: col, weight: p >= 50 ? 2.0 : 1.3, fillColor: col, fillOpacity: p >= 50 ? 0.16 : 0.08, dashArray: p >= 25 ? null : "3 3" };
+    },
+    onEachFeature: (feat, lyr) => {
+      const p = Number(feat?.properties?.PROBABILITY || 0);
+      lyr.bindTooltip(`LightningCast v2: ${p}% (60-min CI)`, { sticky: true });
+    }
+  });
+  lcLayer.addTo(tleLcGroup);
+  if (!map.hasLayer(tleLcGroup)) tleLcGroup.addTo(map);
+}
+
 function renderTleOnMap() {
   if (!_ensureTleGroups()) return;
   tleHeatGroup.clearLayers();
   tleCandGroup.clearLayers();
   const isLiveVis = activeTab === "live" || !document.getElementById("pauseLiveChk")?.checked;
+  _renderLightningCastOnMap(isLiveVis);
   const chk = document.getElementById("chk-tleOverlay");
   if (!tlePayload || !isLiveVis || (chk && !chk.checked)) {
     syncTleMapVisibility(false);
@@ -2466,15 +2513,29 @@ function renderTleRecommenderUI() {
     const ms = c.ml_summary || {};
     const qs = c.qpf_summary || {};
     const hs = c.hydro_surface || {};
+    const fh = c.flash_hydro || {};
+    const me = c.meso_env || {};
+    const lc = c.lightningcast || {};
     const sCls = hs.soil_flag === "SATURATED" ? "hot" : (hs.soil_flag === "MOIST" ? "cool" : "mute");
     const uCls = hs.urban_flag === "HIGH URBAN" ? "warm" : (hs.urban_flag === "URBAN/METRO" ? "cool" : "mute");
+    const fCls = fh.flag === "EXTREME" ? "hot" : (fh.flag === "HIGH" ? "warm" : (fh.flag === "ELEVATED" ? "cool" : "mute"));
+    const lCls = (lc.lc_max_prob_pct || 0) >= 50 ? "hot" : ((lc.lc_max_prob_pct || 0) >= 25 ? "warm" : ((lc.lc_max_prob_pct || 0) >= 10 ? "cool" : "mute"));
     const soilBadge = hs.soil_mean_pct != null
       ? `<span class="tle-flag ${sCls}">SOIL ${hs.soil_flag} (${hs.soil_mean_pct}% &middot; p90 ${hs.soil_p90_pct}%)</span>`
       : "";
     const urbBadge = (hs.urban_p95_pct != null || hs.urban_max_pct != null)
       ? `<span class="tle-flag ${uCls}">${hs.urban_flag} (p95 ${hs.urban_p95_pct ?? hs.urban_max_pct}% &middot; avg ${hs.urban_mean_pct}%)</span>`
       : "";
-    const flagStrip = (soilBadge || urbBadge) ? `<div class="tle-flags">${soilBadge}${urbBadge}</div>` : "";
+    const flashBadge = (fh.crest_max != null || fh.ffgmax_max_pct != null)
+      ? `<span class="tle-flag ${fCls}" title="MRMS FLASH 1-km block-max hydrology">FLASH ${fh.flag} (CREST ${fh.crest_max ?? "--"} &middot; FFG ${fh.ffgmax_max_pct ?? "--"}% &middot; ARI ${fh.arimax_max_yr ?? "--"}y)</span>`
+      : "";
+    const lcBadge = (lc.lc_status && lc.lc_status !== "UNAVAILABLE" && (lc.lc_max_prob_pct || 0) >= 10)
+      ? `<span class="tle-flag ${lCls}" title="NOAA/CIMSS LightningCast v2 (GOES ABI + MRMS) 60-min CI">LCv2 ${lc.lc_max_prob_pct}% (${lc.lc_status})</span>`
+      : "";
+    const mesoLine = (me.pwat_mm_max != null || me.mucape_max != null)
+      ? `<br><b>Meso (HRRR f00):</b> PWAT ${me.pwat_mm_max ?? "--"}mm (${me.pwat_pct_max ?? "--"}%) &middot; CAPE ${me.mucape_max ?? "--"} &middot; MFC ${me.mfc850_max != null ? (me.mfc850_max >= 0 ? "+" : "") + me.mfc850_max : "--"} &middot; Corfidi ${me.corfidi_kt_min ?? "--"}kt`
+      : "";
+    const flagStrip = (soilBadge || urbBadge || flashBadge || lcBadge) ? `<div class="tle-flags">${flashBadge}${lcBadge}${soilBadge}${urbBadge}</div>` : "";
     const memRows = (c.members || []).map(m =>
       `<tr><td>${m.model} ${String(m.cycle).slice(-4)}Z</td><td>${m.any_pct}%</td><td>${m.con_pct}%</td><td>${m.peak_3hr_in}"</td><td>${m.max_ffg_pct}%</td></tr>`
     ).join("");
@@ -2485,14 +2546,14 @@ function renderTleRecommenderUI() {
           <span class="tle-status-tag">${c.mpd_status}</span>
         </div>
         <div class="tle-mini-grid">
-          <div class="tle-mini-box"><div class="l">ANY FFW</div><div class="v" style="color:${ms.mean_any_pct>=44?'#ff9800':'#dce8f2'};">${ms.mean_any_pct}%</div><div class="s">p75 ${ms.p75_any_pct}%</div></div>
-          <div class="tle-mini-box"><div class="l">CON+FFE</div><div class="v" style="color:${ms.mean_con_pct>=32?'#ff5252':'#dce8f2'};">${ms.mean_con_pct}%</div><div class="s">p75 ${ms.p75_con_pct}%</div></div>
-          <div class="tle-mini-box"><div class="l">FFE</div><div class="v" style="color:${ms.mean_ffe_pct>=11?'#ff66ff':'#dce8f2'};">${ms.mean_ffe_pct}%</div><div class="s">p75 ${ms.p75_ffe_pct}%</div></div>
+          <div class="tle-mini-box"><div class="l">ANY FFW</div><div class="v" style="color:${ms.mean_any_pct>=37?'#ff9800':'#dce8f2'};">${ms.mean_any_pct}%</div><div class="s">p75 ${ms.p75_any_pct}%</div></div>
+          <div class="tle-mini-box"><div class="l">CON+FFE</div><div class="v" style="color:${ms.mean_con_pct>=37?'#ff5252':'#dce8f2'};">${ms.mean_con_pct}%</div><div class="s">p75 ${ms.p75_con_pct}%</div></div>
+          <div class="tle-mini-box"><div class="l">FFE</div><div class="v" style="color:${ms.mean_ffe_pct>=14?'#ff66ff':'#dce8f2'};">${ms.mean_ffe_pct}%</div><div class="s">p75 ${ms.p75_ffe_pct}%</div></div>
         </div>
         <div class="tle-meta-line">
-          <b>ML &ge;44% Support:</b> ${ms.any_support}/${c.n_members} (HRRR ${ms.hrrr_support} &middot; RRFS ${ms.rrfs_support})<br>
+          <b>ML &ge;37% Support:</b> ${ms.any_support}/${c.n_members} (HRRR ${ms.hrrr_support} &middot; RRFS ${ms.rrfs_support})<br>
           <b>QPF (Med 0.1&deg;):</b> 1h ${qs.med_peak_1hr_in}" &middot; 3h ${qs.med_peak_3hr_in}" &middot; 6h ${qs.med_total_max_in}" &middot; <b>FFG ${qs.med_ffg_pct}%</b><br>
-          <b>Obs MRMS 3h:</b> ${qs.mrms_3hr_max_in}" &middot; <b>CPC 7d:</b> ${c.cpc_ant_7d_in}" &middot; <b>Center:</b> ${c.centroid[0]}N, ${c.centroid[1]}W
+          <b>Obs MRMS 3h:</b> ${qs.mrms_3hr_max_in}" &middot; <b>CPC 7d:</b> ${c.cpc_ant_7d_in}" &middot; <b>Center:</b> ${c.centroid[0]}N, ${c.centroid[1]}W${mesoLine}
         </div>
         ${flagStrip}
         <div class="row" style="margin-top:5px;">
@@ -2781,13 +2842,13 @@ function generateMpdDraft() {
   const conNum = parseFloat(pCon) || 0;
   const ffeNum = parseFloat(pFfe) || 0;
   let tag = "MONITOR / BELOW MPD THRESHOLD";
-  let tagWhy = `P(Any FFW) ${pAny} is below the 44% alert threshold.`;
-  if (anyNum >= 65 || conNum >= 35 || ffeNum >= 15) {
+  let tagWhy = `P(Any FFW) ${pAny} is below the 37% alert threshold.`;
+  if (anyNum >= 65 || conNum >= 37 || ffeNum >= 14) {
     tag = "LIKELY (High-Impact / Consider Con+ Language)";
-    tagWhy = `P(Any FFW) ${pAny} (>=65%) and/or P(Con+FFE) ${pCon} (>=35%) with P(FFE) ${pFfe}.`;
-  } else if (anyNum >= 44 || conNum >= 32) {
+    tagWhy = `P(Any FFW) ${pAny} (>=65%) and/or P(Con+FFE) ${pCon} (>=37%) with P(FFE) ${pFfe}.`;
+  } else if (anyNum >= 37) {
     tag = "POSSIBLE";
-    tagWhy = `P(Any FFW) ${pAny} exceeds the 44% alert threshold while Con+FFE (${pCon}) stays moderate.`;
+    tagWhy = `P(Any FFW) ${pAny} exceeds the 37% alert threshold while Con+FFE (${pCon}) stays below 37%.`;
   }
 
   const tm = (d.ufvs_calibration || {}).tier_medians_active || (d.ufvs_calibration || {}).tier_medians_ibw || {};
@@ -2800,11 +2861,27 @@ function generateMpdDraft() {
     const ms = tc.ml_summary || {};
     const qs = tc.qpf_summary || {};
     const hs = tc.hydro_surface || {};
-    drivers.push(`- TLE Consensus: ${ms.any_support}/${tc.n_members} members >=44% (HRRR ${ms.hrrr_support}, RRFS ${ms.rrfs_support}); med FFG ${qs.med_ffg_pct}%; MRMS 3h obs ${qs.mrms_3hr_max_in}".`);
+    drivers.push(`- TLE Consensus: ${ms.any_support}/${tc.n_members} members >=37% (HRRR ${ms.hrrr_support}, RRFS ${ms.rrfs_support}); med FFG ${qs.med_ffg_pct}%; MRMS 3h obs ${qs.mrms_3hr_max_in}".`);
     if (hs.soil_mean_pct != null || hs.urban_mean_pct != null) {
       const sPart = hs.soil_mean_pct != null ? `HRRR Soil ${hs.soil_flag} (${hs.soil_mean_pct}%, p90 ${hs.soil_p90_pct}%)` : "";
       const uPart = hs.urban_mean_pct != null ? `NLCD Urban ${hs.urban_flag} (p95 ${hs.urban_p95_pct ?? hs.urban_max_pct}%, avg ${hs.urban_mean_pct}%)` : "";
       drivers.push(`- Surface Sensitivity: ${[sPart, uPart].filter(Boolean).join(" | ")}.`);
+    }
+    const fh = tc.flash_hydro || {};
+    const me = tc.meso_env || {};
+    const lc = tc.lightningcast || {};
+    const hydroParts = [];
+    if (fh.crest_max != null || fh.ffgmax_max_pct != null) {
+      hydroParts.push(`MRMS FLASH ${fh.flag} (CREST ${fh.crest_max ?? "--"} m3/s/km2, FFGMAX ${fh.ffgmax_max_pct ?? "--"}%, ARI ${fh.arimax_max_yr ?? "--"}y, Soil ${fh.soil_mean_pct ?? "--"}%)`);
+    }
+    if (me.pwat_mm_max != null) {
+      hydroParts.push(`HRRR f00 PWAT ${me.pwat_mm_max}mm (${me.pwat_pct_max ?? "--"}% norm), MUCAPE ${me.mucape_max ?? "--"} J/kg, MFC ${me.mfc850_max ?? "--"}, Corfidi ${me.corfidi_kt_min ?? "--"}kt`);
+    }
+    if (lc.lc_status && lc.lc_status !== "UNAVAILABLE") {
+      hydroParts.push(`LightningCast v2 ${lc.lc_max_prob_pct}% (${lc.lc_status})`);
+    }
+    if (hydroParts.length) {
+      drivers.push(`- Hydro/Meso Telemetry: ${hydroParts.join(" | ")}.`);
     }
   }
   drivers.push(`- QPF (${dur}-hr, 0.1-deg): 1h ${p1}" | 3h ${p3}"${ffgRatio} | Max ${tot}" | Area >=1": ${f1}%.`);

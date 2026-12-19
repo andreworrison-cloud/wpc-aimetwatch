@@ -1,0 +1,1000 @@
+{
+  "meta": {
+    "rows": 8582,
+    "years": [
+      2020,
+      2021,
+      2022,
+      2023,
+      2024,
+      2025,
+      2026
+    ],
+    "mode": "TEMPORAL_EXPANDING_OOF",
+    "target": "ffw_verified_new_ext"
+  },
+  "stages": {
+    "S0_v21_Base": {
+      "n_hydro_cols": 69,
+      "regimes_stack": {
+        "ALL_EVAL": {
+          "n": 2906,
+          "pos": 2005,
+          "obs_pct": 69.0,
+          "pred_pct": 69.6,
+          "auc": 0.8405,
+          "pr_auc": 0.9202,
+          "brier": 0.1458,
+          "ece": 0.0197
+        },
+        "PRE_ONSET_0FFW": {
+          "n": 1489,
+          "pos": 829,
+          "obs_pct": 55.7,
+          "pred_pct": 56.4,
+          "auc": 0.8143,
+          "pr_auc": 0.8453,
+          "brier": 0.1747,
+          "ece": 0.0338
+        },
+        "PROACTIVE_INIT": {
+          "n": 1142,
+          "pos": 639,
+          "obs_pct": 56.0,
+          "pred_pct": 57.3,
+          "auc": 0.8248,
+          "pr_auc": 0.8555,
+          "brier": 0.1698,
+          "ece": 0.0356
+        },
+        "LOW_RELIEF_URBAN": {
+          "n": 143,
+          "pos": 65,
+          "obs_pct": 45.5,
+          "pred_pct": 49.0,
+          "auc": 0.8509,
+          "pr_auc": 0.8383,
+          "brier": 0.1615,
+          "ece": 0.0861
+        },
+        "HI_RELIEF_URBAN": {
+          "n": 186,
+          "pos": 134,
+          "obs_pct": 72.0,
+          "pred_pct": 67.5,
+          "auc": 0.8048,
+          "pr_auc": 0.9107,
+          "brier": 0.1561,
+          "ece": 0.08
+        },
+        "HIGH_TERRAIN": {
+          "n": 1499,
+          "pos": 1110,
+          "obs_pct": 74.0,
+          "pred_pct": 75.0,
+          "auc": 0.8534,
+          "pr_auc": 0.9416,
+          "brier": 0.129,
+          "ece": 0.0294
+        },
+        "FLAT_RURAL": {
+          "n": 1078,
+          "pos": 696,
+          "obs_pct": 64.6,
+          "pred_pct": 65.2,
+          "auc": 0.8137,
+          "pr_auc": 0.8875,
+          "brier": 0.1652,
+          "ece": 0.0312
+        },
+        "WARM_SEASON": {
+          "n": 2209,
+          "pos": 1565,
+          "obs_pct": 70.8,
+          "pred_pct": 72.3,
+          "auc": 0.837,
+          "pr_auc": 0.9242,
+          "brier": 0.1437,
+          "ece": 0.0203
+        },
+        "COOL_SEASON": {
+          "n": 697,
+          "pos": 440,
+          "obs_pct": 63.1,
+          "pred_pct": 61.2,
+          "auc": 0.8477,
+          "pr_auc": 0.9055,
+          "brier": 0.1524,
+          "ece": 0.0423
+        }
+      },
+      "regimes_phys_only": {
+        "ALL_EVAL": {
+          "n": 2906,
+          "pos": 2005,
+          "obs_pct": 69.0,
+          "pred_pct": 69.7,
+          "auc": 0.8382,
+          "pr_auc": 0.9179,
+          "brier": 0.1465,
+          "ece": 0.0165
+        },
+        "PRE_ONSET_0FFW": {
+          "n": 1489,
+          "pos": 829,
+          "obs_pct": 55.7,
+          "pred_pct": 57.2,
+          "auc": 0.8142,
+          "pr_auc": 0.8436,
+          "brier": 0.175,
+          "ece": 0.0253
+        },
+        "PROACTIVE_INIT": {
+          "n": 1142,
+          "pos": 639,
+          "obs_pct": 56.0,
+          "pred_pct": 57.7,
+          "auc": 0.8243,
+          "pr_auc": 0.8539,
+          "brier": 0.1703,
+          "ece": 0.0316
+        },
+        "LOW_RELIEF_URBAN": {
+          "n": 143,
+          "pos": 65,
+          "obs_pct": 45.5,
+          "pred_pct": 49.0,
+          "auc": 0.843,
+          "pr_auc": 0.8176,
+          "brier": 0.1653,
+          "ece": 0.065
+        },
+        "HI_RELIEF_URBAN": {
+          "n": 186,
+          "pos": 134,
+          "obs_pct": 72.0,
+          "pred_pct": 67.3,
+          "auc": 0.7994,
+          "pr_auc": 0.9048,
+          "brier": 0.1561,
+          "ece": 0.0784
+        },
+        "HIGH_TERRAIN": {
+          "n": 1499,
+          "pos": 1110,
+          "obs_pct": 74.0,
+          "pred_pct": 75.4,
+          "auc": 0.8521,
+          "pr_auc": 0.9402,
+          "brier": 0.1294,
+          "ece": 0.0291
+        },
+        "FLAT_RURAL": {
+          "n": 1078,
+          "pos": 696,
+          "obs_pct": 64.6,
+          "pred_pct": 65.1,
+          "auc": 0.8114,
+          "pr_auc": 0.8851,
+          "brier": 0.1661,
+          "ece": 0.0286
+        },
+        "WARM_SEASON": {
+          "n": 2209,
+          "pos": 1565,
+          "obs_pct": 70.8,
+          "pred_pct": 72.4,
+          "auc": 0.8337,
+          "pr_auc": 0.9216,
+          "brier": 0.1449,
+          "ece": 0.0164
+        },
+        "COOL_SEASON": {
+          "n": 697,
+          "pos": 440,
+          "obs_pct": 63.1,
+          "pred_pct": 61.5,
+          "auc": 0.849,
+          "pr_auc": 0.9048,
+          "brier": 0.1516,
+          "ece": 0.0341
+        }
+      }
+    },
+    "S1_NLCD_0p1_Urban": {
+      "n_hydro_cols": 76,
+      "regimes_stack": {
+        "ALL_EVAL": {
+          "n": 2906,
+          "pos": 2005,
+          "obs_pct": 69.0,
+          "pred_pct": 69.6,
+          "auc": 0.8405,
+          "pr_auc": 0.9203,
+          "brier": 0.1458,
+          "ece": 0.0147
+        },
+        "PRE_ONSET_0FFW": {
+          "n": 1489,
+          "pos": 829,
+          "obs_pct": 55.7,
+          "pred_pct": 56.4,
+          "auc": 0.8133,
+          "pr_auc": 0.844,
+          "brier": 0.175,
+          "ece": 0.0241
+        },
+        "PROACTIVE_INIT": {
+          "n": 1142,
+          "pos": 639,
+          "obs_pct": 56.0,
+          "pred_pct": 57.3,
+          "auc": 0.825,
+          "pr_auc": 0.8553,
+          "brier": 0.1695,
+          "ece": 0.029
+        },
+        "LOW_RELIEF_URBAN": {
+          "n": 143,
+          "pos": 65,
+          "obs_pct": 45.5,
+          "pred_pct": 49.9,
+          "auc": 0.846,
+          "pr_auc": 0.8336,
+          "brier": 0.1623,
+          "ece": 0.0638
+        },
+        "HI_RELIEF_URBAN": {
+          "n": 186,
+          "pos": 134,
+          "obs_pct": 72.0,
+          "pred_pct": 68.5,
+          "auc": 0.8093,
+          "pr_auc": 0.9124,
+          "brier": 0.1537,
+          "ece": 0.0685
+        },
+        "HIGH_TERRAIN": {
+          "n": 1499,
+          "pos": 1110,
+          "obs_pct": 74.0,
+          "pred_pct": 74.9,
+          "auc": 0.8541,
+          "pr_auc": 0.9419,
+          "brier": 0.1287,
+          "ece": 0.0246
+        },
+        "FLAT_RURAL": {
+          "n": 1078,
+          "pos": 696,
+          "obs_pct": 64.6,
+          "pred_pct": 65.1,
+          "auc": 0.8119,
+          "pr_auc": 0.8866,
+          "brier": 0.166,
+          "ece": 0.029
+        },
+        "WARM_SEASON": {
+          "n": 2209,
+          "pos": 1565,
+          "obs_pct": 70.8,
+          "pred_pct": 72.3,
+          "auc": 0.8376,
+          "pr_auc": 0.9246,
+          "brier": 0.1434,
+          "ece": 0.0165
+        },
+        "COOL_SEASON": {
+          "n": 697,
+          "pos": 440,
+          "obs_pct": 63.1,
+          "pred_pct": 61.3,
+          "auc": 0.8463,
+          "pr_auc": 0.905,
+          "brier": 0.1533,
+          "ece": 0.0346
+        }
+      },
+      "regimes_phys_only": {
+        "ALL_EVAL": {
+          "n": 2906,
+          "pos": 2005,
+          "obs_pct": 69.0,
+          "pred_pct": 69.8,
+          "auc": 0.8381,
+          "pr_auc": 0.918,
+          "brier": 0.1467,
+          "ece": 0.0178
+        },
+        "PRE_ONSET_0FFW": {
+          "n": 1489,
+          "pos": 829,
+          "obs_pct": 55.7,
+          "pred_pct": 57.2,
+          "auc": 0.8125,
+          "pr_auc": 0.8425,
+          "brier": 0.1756,
+          "ece": 0.023
+        },
+        "PROACTIVE_INIT": {
+          "n": 1142,
+          "pos": 639,
+          "obs_pct": 56.0,
+          "pred_pct": 57.7,
+          "auc": 0.8244,
+          "pr_auc": 0.8544,
+          "brier": 0.17,
+          "ece": 0.0343
+        },
+        "LOW_RELIEF_URBAN": {
+          "n": 143,
+          "pos": 65,
+          "obs_pct": 45.5,
+          "pred_pct": 50.4,
+          "auc": 0.8385,
+          "pr_auc": 0.8095,
+          "brier": 0.1663,
+          "ece": 0.0719
+        },
+        "HI_RELIEF_URBAN": {
+          "n": 186,
+          "pos": 134,
+          "obs_pct": 72.0,
+          "pred_pct": 68.7,
+          "auc": 0.8058,
+          "pr_auc": 0.9058,
+          "brier": 0.153,
+          "ece": 0.0663
+        },
+        "HIGH_TERRAIN": {
+          "n": 1499,
+          "pos": 1110,
+          "obs_pct": 74.0,
+          "pred_pct": 75.2,
+          "auc": 0.853,
+          "pr_auc": 0.9407,
+          "brier": 0.1292,
+          "ece": 0.0252
+        },
+        "FLAT_RURAL": {
+          "n": 1078,
+          "pos": 696,
+          "obs_pct": 64.6,
+          "pred_pct": 65.0,
+          "auc": 0.8087,
+          "pr_auc": 0.8837,
+          "brier": 0.1673,
+          "ece": 0.0203
+        },
+        "WARM_SEASON": {
+          "n": 2209,
+          "pos": 1565,
+          "obs_pct": 70.8,
+          "pred_pct": 72.3,
+          "auc": 0.8343,
+          "pr_auc": 0.922,
+          "brier": 0.1447,
+          "ece": 0.0178
+        },
+        "COOL_SEASON": {
+          "n": 697,
+          "pos": 440,
+          "obs_pct": 63.1,
+          "pred_pct": 61.7,
+          "auc": 0.8468,
+          "pr_auc": 0.9041,
+          "brier": 0.153,
+          "ece": 0.0363
+        }
+      }
+    },
+    "S2_MRMS_FLASH": {
+      "n_hydro_cols": 93,
+      "regimes_stack": {
+        "ALL_EVAL": {
+          "n": 2906,
+          "pos": 2005,
+          "obs_pct": 69.0,
+          "pred_pct": 69.4,
+          "auc": 0.843,
+          "pr_auc": 0.9212,
+          "brier": 0.1446,
+          "ece": 0.0246
+        },
+        "PRE_ONSET_0FFW": {
+          "n": 1489,
+          "pos": 829,
+          "obs_pct": 55.7,
+          "pred_pct": 56.1,
+          "auc": 0.8169,
+          "pr_auc": 0.8459,
+          "brier": 0.1732,
+          "ece": 0.0379
+        },
+        "PROACTIVE_INIT": {
+          "n": 1142,
+          "pos": 639,
+          "obs_pct": 56.0,
+          "pred_pct": 56.9,
+          "auc": 0.8287,
+          "pr_auc": 0.8577,
+          "brier": 0.1676,
+          "ece": 0.0481
+        },
+        "LOW_RELIEF_URBAN": {
+          "n": 143,
+          "pos": 65,
+          "obs_pct": 45.5,
+          "pred_pct": 49.5,
+          "auc": 0.8353,
+          "pr_auc": 0.8256,
+          "brier": 0.166,
+          "ece": 0.0613
+        },
+        "HI_RELIEF_URBAN": {
+          "n": 186,
+          "pos": 134,
+          "obs_pct": 72.0,
+          "pred_pct": 67.9,
+          "auc": 0.8121,
+          "pr_auc": 0.9145,
+          "brier": 0.1526,
+          "ece": 0.0799
+        },
+        "HIGH_TERRAIN": {
+          "n": 1499,
+          "pos": 1110,
+          "obs_pct": 74.0,
+          "pred_pct": 74.8,
+          "auc": 0.8562,
+          "pr_auc": 0.9419,
+          "brier": 0.1273,
+          "ece": 0.035
+        },
+        "FLAT_RURAL": {
+          "n": 1078,
+          "pos": 696,
+          "obs_pct": 64.6,
+          "pred_pct": 64.9,
+          "auc": 0.8159,
+          "pr_auc": 0.8895,
+          "brier": 0.1643,
+          "ece": 0.0352
+        },
+        "WARM_SEASON": {
+          "n": 2209,
+          "pos": 1565,
+          "obs_pct": 70.8,
+          "pred_pct": 72.0,
+          "auc": 0.8393,
+          "pr_auc": 0.9249,
+          "brier": 0.1425,
+          "ece": 0.0179
+        },
+        "COOL_SEASON": {
+          "n": 697,
+          "pos": 440,
+          "obs_pct": 63.1,
+          "pred_pct": 61.3,
+          "auc": 0.8501,
+          "pr_auc": 0.9076,
+          "brier": 0.1512,
+          "ece": 0.0581
+        }
+      },
+      "regimes_phys_only": {
+        "ALL_EVAL": {
+          "n": 2906,
+          "pos": 2005,
+          "obs_pct": 69.0,
+          "pred_pct": 69.5,
+          "auc": 0.8409,
+          "pr_auc": 0.9185,
+          "brier": 0.1452,
+          "ece": 0.0156
+        },
+        "PRE_ONSET_0FFW": {
+          "n": 1489,
+          "pos": 829,
+          "obs_pct": 55.7,
+          "pred_pct": 57.0,
+          "auc": 0.8168,
+          "pr_auc": 0.844,
+          "brier": 0.1735,
+          "ece": 0.0198
+        },
+        "PROACTIVE_INIT": {
+          "n": 1142,
+          "pos": 639,
+          "obs_pct": 56.0,
+          "pred_pct": 57.3,
+          "auc": 0.8292,
+          "pr_auc": 0.8568,
+          "brier": 0.1678,
+          "ece": 0.0326
+        },
+        "LOW_RELIEF_URBAN": {
+          "n": 143,
+          "pos": 65,
+          "obs_pct": 45.5,
+          "pred_pct": 50.1,
+          "auc": 0.8237,
+          "pr_auc": 0.8022,
+          "brier": 0.173,
+          "ece": 0.0489
+        },
+        "HI_RELIEF_URBAN": {
+          "n": 186,
+          "pos": 134,
+          "obs_pct": 72.0,
+          "pred_pct": 67.9,
+          "auc": 0.8108,
+          "pr_auc": 0.9087,
+          "brier": 0.1511,
+          "ece": 0.0889
+        },
+        "HIGH_TERRAIN": {
+          "n": 1499,
+          "pos": 1110,
+          "obs_pct": 74.0,
+          "pred_pct": 75.0,
+          "auc": 0.8554,
+          "pr_auc": 0.9397,
+          "brier": 0.1275,
+          "ece": 0.0322
+        },
+        "FLAT_RURAL": {
+          "n": 1078,
+          "pos": 696,
+          "obs_pct": 64.6,
+          "pred_pct": 64.7,
+          "auc": 0.8137,
+          "pr_auc": 0.8875,
+          "brier": 0.1652,
+          "ece": 0.0191
+        },
+        "WARM_SEASON": {
+          "n": 2209,
+          "pos": 1565,
+          "obs_pct": 70.8,
+          "pred_pct": 71.9,
+          "auc": 0.836,
+          "pr_auc": 0.9217,
+          "brier": 0.1437,
+          "ece": 0.0158
+        },
+        "COOL_SEASON": {
+          "n": 697,
+          "pos": 440,
+          "obs_pct": 63.1,
+          "pred_pct": 61.7,
+          "auc": 0.8518,
+          "pr_auc": 0.907,
+          "brier": 0.1501,
+          "ece": 0.037
+        }
+      }
+    },
+    "S3_FLASH_HRRR_Full": {
+      "n_hydro_cols": 141,
+      "regimes_stack": {
+        "ALL_EVAL": {
+          "n": 2906,
+          "pos": 2005,
+          "obs_pct": 69.0,
+          "pred_pct": 69.6,
+          "auc": 0.8445,
+          "pr_auc": 0.9224,
+          "brier": 0.144,
+          "ece": 0.018
+        },
+        "PRE_ONSET_0FFW": {
+          "n": 1489,
+          "pos": 829,
+          "obs_pct": 55.7,
+          "pred_pct": 56.5,
+          "auc": 0.8199,
+          "pr_auc": 0.8497,
+          "brier": 0.1719,
+          "ece": 0.0367
+        },
+        "PROACTIVE_INIT": {
+          "n": 1142,
+          "pos": 639,
+          "obs_pct": 56.0,
+          "pred_pct": 57.4,
+          "auc": 0.8316,
+          "pr_auc": 0.8605,
+          "brier": 0.1665,
+          "ece": 0.0433
+        },
+        "LOW_RELIEF_URBAN": {
+          "n": 143,
+          "pos": 65,
+          "obs_pct": 45.5,
+          "pred_pct": 49.4,
+          "auc": 0.8389,
+          "pr_auc": 0.8266,
+          "brier": 0.1656,
+          "ece": 0.0736
+        },
+        "HI_RELIEF_URBAN": {
+          "n": 186,
+          "pos": 134,
+          "obs_pct": 72.0,
+          "pred_pct": 68.1,
+          "auc": 0.81,
+          "pr_auc": 0.9149,
+          "brier": 0.1536,
+          "ece": 0.0614
+        },
+        "HIGH_TERRAIN": {
+          "n": 1499,
+          "pos": 1110,
+          "obs_pct": 74.0,
+          "pred_pct": 74.8,
+          "auc": 0.8572,
+          "pr_auc": 0.9424,
+          "brier": 0.1269,
+          "ece": 0.0197
+        },
+        "FLAT_RURAL": {
+          "n": 1078,
+          "pos": 696,
+          "obs_pct": 64.6,
+          "pred_pct": 65.4,
+          "auc": 0.8191,
+          "pr_auc": 0.8926,
+          "brier": 0.1632,
+          "ece": 0.0355
+        },
+        "WARM_SEASON": {
+          "n": 2209,
+          "pos": 1565,
+          "obs_pct": 70.8,
+          "pred_pct": 72.2,
+          "auc": 0.8416,
+          "pr_auc": 0.9265,
+          "brier": 0.1419,
+          "ece": 0.021
+        },
+        "COOL_SEASON": {
+          "n": 697,
+          "pos": 440,
+          "obs_pct": 63.1,
+          "pred_pct": 61.4,
+          "auc": 0.8503,
+          "pr_auc": 0.9072,
+          "brier": 0.1506,
+          "ece": 0.0308
+        }
+      },
+      "regimes_phys_only": {
+        "ALL_EVAL": {
+          "n": 2906,
+          "pos": 2005,
+          "obs_pct": 69.0,
+          "pred_pct": 69.7,
+          "auc": 0.8423,
+          "pr_auc": 0.9198,
+          "brier": 0.145,
+          "ece": 0.0237
+        },
+        "PRE_ONSET_0FFW": {
+          "n": 1489,
+          "pos": 829,
+          "obs_pct": 55.7,
+          "pred_pct": 57.5,
+          "auc": 0.8193,
+          "pr_auc": 0.847,
+          "brier": 0.1724,
+          "ece": 0.036
+        },
+        "PROACTIVE_INIT": {
+          "n": 1142,
+          "pos": 639,
+          "obs_pct": 56.0,
+          "pred_pct": 58.2,
+          "auc": 0.8306,
+          "pr_auc": 0.8578,
+          "brier": 0.1672,
+          "ece": 0.0473
+        },
+        "LOW_RELIEF_URBAN": {
+          "n": 143,
+          "pos": 65,
+          "obs_pct": 45.5,
+          "pred_pct": 50.1,
+          "auc": 0.8268,
+          "pr_auc": 0.8027,
+          "brier": 0.1722,
+          "ece": 0.0622
+        },
+        "HI_RELIEF_URBAN": {
+          "n": 186,
+          "pos": 134,
+          "obs_pct": 72.0,
+          "pred_pct": 68.2,
+          "auc": 0.8032,
+          "pr_auc": 0.9072,
+          "brier": 0.153,
+          "ece": 0.0585
+        },
+        "HIGH_TERRAIN": {
+          "n": 1499,
+          "pos": 1110,
+          "obs_pct": 74.0,
+          "pred_pct": 74.9,
+          "auc": 0.8553,
+          "pr_auc": 0.9397,
+          "brier": 0.1277,
+          "ece": 0.0302
+        },
+        "FLAT_RURAL": {
+          "n": 1078,
+          "pos": 696,
+          "obs_pct": 64.6,
+          "pred_pct": 65.4,
+          "auc": 0.8171,
+          "pr_auc": 0.8917,
+          "brier": 0.1642,
+          "ece": 0.0184
+        },
+        "WARM_SEASON": {
+          "n": 2209,
+          "pos": 1565,
+          "obs_pct": 70.8,
+          "pred_pct": 72.1,
+          "auc": 0.838,
+          "pr_auc": 0.9232,
+          "brier": 0.1435,
+          "ece": 0.0272
+        },
+        "COOL_SEASON": {
+          "n": 697,
+          "pos": 440,
+          "obs_pct": 63.1,
+          "pred_pct": 62.0,
+          "auc": 0.8518,
+          "pr_auc": 0.9068,
+          "brier": 0.1499,
+          "ece": 0.0358
+        }
+      }
+    },
+    "S4_DeBiased_PhysStream": {
+      "n_hydro_cols": 135,
+      "regimes_stack": {
+        "ALL_EVAL": {
+          "n": 2906,
+          "pos": 2005,
+          "obs_pct": 69.0,
+          "pred_pct": 69.7,
+          "auc": 0.8421,
+          "pr_auc": 0.9211,
+          "brier": 0.145,
+          "ece": 0.0218
+        },
+        "PRE_ONSET_0FFW": {
+          "n": 1489,
+          "pos": 829,
+          "obs_pct": 55.7,
+          "pred_pct": 57.9,
+          "auc": 0.816,
+          "pr_auc": 0.8467,
+          "brier": 0.174,
+          "ece": 0.0428
+        },
+        "PROACTIVE_INIT": {
+          "n": 1142,
+          "pos": 639,
+          "obs_pct": 56.0,
+          "pred_pct": 58.5,
+          "auc": 0.8271,
+          "pr_auc": 0.857,
+          "brier": 0.1689,
+          "ece": 0.0478
+        },
+        "LOW_RELIEF_URBAN": {
+          "n": 143,
+          "pos": 65,
+          "obs_pct": 45.5,
+          "pred_pct": 49.3,
+          "auc": 0.8373,
+          "pr_auc": 0.8234,
+          "brier": 0.1675,
+          "ece": 0.0826
+        },
+        "HI_RELIEF_URBAN": {
+          "n": 186,
+          "pos": 134,
+          "obs_pct": 72.0,
+          "pred_pct": 67.1,
+          "auc": 0.8001,
+          "pr_auc": 0.9106,
+          "brier": 0.1576,
+          "ece": 0.0717
+        },
+        "HIGH_TERRAIN": {
+          "n": 1499,
+          "pos": 1110,
+          "obs_pct": 74.0,
+          "pred_pct": 74.9,
+          "auc": 0.8552,
+          "pr_auc": 0.9419,
+          "brier": 0.1275,
+          "ece": 0.0234
+        },
+        "FLAT_RURAL": {
+          "n": 1078,
+          "pos": 696,
+          "obs_pct": 64.6,
+          "pred_pct": 65.5,
+          "auc": 0.8167,
+          "pr_auc": 0.8905,
+          "brier": 0.1641,
+          "ece": 0.0298
+        },
+        "WARM_SEASON": {
+          "n": 2209,
+          "pos": 1565,
+          "obs_pct": 70.8,
+          "pred_pct": 72.4,
+          "auc": 0.8392,
+          "pr_auc": 0.9253,
+          "brier": 0.1429,
+          "ece": 0.0266
+        },
+        "COOL_SEASON": {
+          "n": 697,
+          "pos": 440,
+          "obs_pct": 63.1,
+          "pred_pct": 61.0,
+          "auc": 0.849,
+          "pr_auc": 0.906,
+          "brier": 0.1515,
+          "ece": 0.0475
+        }
+      },
+      "regimes_phys_only": {
+        "ALL_EVAL": {
+          "n": 2906,
+          "pos": 2005,
+          "obs_pct": 69.0,
+          "pred_pct": 69.9,
+          "auc": 0.8188,
+          "pr_auc": 0.9056,
+          "brier": 0.1548,
+          "ece": 0.0269
+        },
+        "PRE_ONSET_0FFW": {
+          "n": 1489,
+          "pos": 829,
+          "obs_pct": 55.7,
+          "pred_pct": 62.7,
+          "auc": 0.8082,
+          "pr_auc": 0.8364,
+          "brier": 0.1831,
+          "ece": 0.0703
+        },
+        "PROACTIVE_INIT": {
+          "n": 1142,
+          "pos": 639,
+          "obs_pct": 56.0,
+          "pred_pct": 62.3,
+          "auc": 0.8204,
+          "pr_auc": 0.8481,
+          "brier": 0.1766,
+          "ece": 0.0633
+        },
+        "LOW_RELIEF_URBAN": {
+          "n": 143,
+          "pos": 65,
+          "obs_pct": 45.5,
+          "pred_pct": 51.7,
+          "auc": 0.7767,
+          "pr_auc": 0.7003,
+          "brier": 0.1959,
+          "ece": 0.1211
+        },
+        "HI_RELIEF_URBAN": {
+          "n": 186,
+          "pos": 134,
+          "obs_pct": 72.0,
+          "pred_pct": 66.1,
+          "auc": 0.7671,
+          "pr_auc": 0.888,
+          "brier": 0.1698,
+          "ece": 0.099
+        },
+        "HIGH_TERRAIN": {
+          "n": 1499,
+          "pos": 1110,
+          "obs_pct": 74.0,
+          "pred_pct": 75.1,
+          "auc": 0.8369,
+          "pr_auc": 0.93,
+          "brier": 0.135,
+          "ece": 0.0275
+        },
+        "FLAT_RURAL": {
+          "n": 1078,
+          "pos": 696,
+          "obs_pct": 64.6,
+          "pred_pct": 65.7,
+          "auc": 0.7914,
+          "pr_auc": 0.8741,
+          "brier": 0.1744,
+          "ece": 0.025
+        },
+        "WARM_SEASON": {
+          "n": 2209,
+          "pos": 1565,
+          "obs_pct": 70.8,
+          "pred_pct": 72.3,
+          "auc": 0.8147,
+          "pr_auc": 0.9102,
+          "brier": 0.1528,
+          "ece": 0.0223
+        },
+        "COOL_SEASON": {
+          "n": 697,
+          "pos": 440,
+          "obs_pct": 63.1,
+          "pred_pct": 62.2,
+          "auc": 0.8286,
+          "pr_auc": 0.8894,
+          "brier": 0.1613,
+          "ece": 0.0564
+        }
+      }
+    }
+  },
+  "exported_candidates": {
+    "any_ffw": {
+      "n": 2906,
+      "auc": 0.8445,
+      "pr_auc": 0.9224,
+      "brier": 0.144,
+      "ece": 0.018,
+      "mean_pred_pct": 69.61,
+      "obs_pct": 69.0,
+      "csi": 0.751,
+      "pod": 0.954,
+      "far": 0.221,
+      "hits": 1913,
+      "fa": 542,
+      "miss": 92
+    },
+    "con_ffe": {
+      "n": 2906,
+      "auc": 0.8396,
+      "pr_auc": 0.7289,
+      "brier": 0.1446,
+      "ece": 0.0358,
+      "mean_pred_pct": 32.57,
+      "obs_pct": 30.97,
+      "csi": 0.495,
+      "pod": 0.712,
+      "far": 0.381,
+      "hits": 641,
+      "fa": 394,
+      "miss": 259
+    },
+    "ffe": {
+      "n": 2906,
+      "auc": 0.8841,
+      "pr_auc": 0.3538,
+      "brier": 0.0247,
+      "ece": 0.0059,
+      "mean_pred_pct": 3.54,
+      "obs_pct": 3.13,
+      "csi": 0.238,
+      "pod": 0.505,
+      "far": 0.689,
+      "hits": 46,
+      "fa": 102,
+      "miss": 45
+    }
+  }
+}

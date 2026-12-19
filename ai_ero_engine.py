@@ -469,6 +469,37 @@ def fetch_ec_aifs_synoptics(cyc: datetime, step: int, dz_dx: Optional[np.ndarray
     return out
 
 
+
+
+def _enrich_syn_with_pwat_climo(
+    syn: Optional[Dict[str, np.ndarray]],
+    valid_dt: datetime,
+) -> Optional[Dict[str, np.ndarray]]:
+    """Adds NARR daily PWAT anomaly (% normal & inches) + grid-co-located lapse/IVT overlaps."""
+    if syn is None or "pwat_in" not in syn:
+        return syn
+    try:
+        import met_hydro_features as _mhf
+        climo_in = _mhf.get_pwat_climo_0p25_in(valid_dt)
+    except Exception:
+        climo_in = None
+    if climo_in is None or climo_in.shape != syn["pwat_in"].shape:
+        return syn
+    out = dict(syn)
+    pw = np.maximum(0.0, syn["pwat_in"].astype(np.float32))
+    c_safe = np.maximum(climo_in.astype(np.float32), 0.16)  # ~4.0 mm mountain winter floor
+    pw_anom = (pw - climo_in).astype(np.float32)
+    pw_pct = np.clip(100.0 * pw / c_safe, 0.0, 400.0).astype(np.float32)
+    pw_exc = np.maximum(0.0, pw_pct - 100.0) / 100.0
+    lap = np.maximum(0.0, syn.get("lapse_850_500_c", np.zeros_like(pw)) - 18.0)
+    ivt = np.maximum(0.0, syn.get("ivt850", np.zeros_like(pw)))
+    out["pwat_anom_in"] = pw_anom
+    out["pwat_pct_norm"] = pw_pct
+    out["pwat_anom_x_lapse"] = (pw_exc * lap).astype(np.float32)
+    out["pwat_anom_x_ivt"] = (pw_exc * np.log1p(ivt / 100.0)).astype(np.float32)
+    return out
+
+
 def _coalesce_ranges(items: List[Tuple[int, int]], max_gap: int = 131072, max_chunk: int = 8_000_000):
     if not items:
         return []
@@ -989,7 +1020,22 @@ def _extract_focus_corridors(
                 "lapse_850_500_c": md_lap,
                 "flow_700_500_kt": md_flw,
             })
-            if pk_pwat >= 1.80:
+            if "pwat_pct_norm" in syn_day:
+                pk_pwat_pct = round(float(np.max(syn_day["pwat_pct_norm"][ys, xs])), 0)
+                pk_pwat_anom = round(float(np.max(syn_day["pwat_anom_in"][ys, xs])), 2)
+                pk_pw_lap = round(float(np.max(syn_day["pwat_anom_x_lapse"][ys, xs])), 2)
+                pk_pw_ivt = round(float(np.max(syn_day["pwat_anom_x_ivt"][ys, xs])), 2)
+                syn_summary.update({
+                    "pwat_pct_norm_max": pk_pwat_pct,
+                    "pwat_anom_in_max": pk_pwat_anom,
+                    "pwat_anom_x_lapse": pk_pw_lap,
+                    "pwat_anom_x_ivt": pk_pw_ivt,
+                })
+                if pk_pwat_pct >= 150.0 and pk_pwat >= 0.80:
+                    flags.append(f'ANOMALOUS PWAT ({int(pk_pwat_pct)}% NORM ? {pk_pwat:.2f}")')
+                elif pk_pwat >= 1.80:
+                    flags.append(f'HIGH PWAT ({pk_pwat:.2f}")')
+            elif pk_pwat >= 1.80:
                 flags.append(f'HIGH PWAT ({pk_pwat:.2f}")')
             if pk_ups >= 1500.0:
                 flags.append("UPSLOPE MOISTURE FLUX")
@@ -1155,14 +1201,15 @@ def run_ai_ero_scan() -> Dict[str, Any]:
     if ari5_grid is not None:
         print(f'  CONUS 5-yr ARI+Slope: loaded ({float(np.nanmedian(ari5_grid[land])):.2f}" median 5yr-24h ARI)')
 
-    # Mid-day AIFS-Single synoptic ingredients (PWAT, 850 IVT, upslope flux, lapse, 700-500 flow)
+    # Mid-day AIFS-Single synoptic ingredients + shared NARR daily PWAT anomaly bridge
     ec_syn_by_day: Dict[datetime, Optional[Dict[str, np.ndarray]]] = {}
     if ec_det_cyc is not None:
         def _grab_syn(day_obj):
             s_dt_k = day_obj["start_dt"]
             mid_dt = s_dt_k + timedelta(hours=max(6, int(day_obj.get("window_hours", 24) // 2)))
             stp = max(6, int(round((mid_dt - ec_det_cyc).total_seconds() / 3600.0 / 6.0) * 6))
-            return s_dt_k, fetch_ec_aifs_synoptics(ec_det_cyc, stp, dz_dx, dz_dy)
+            sdict = fetch_ec_aifs_synoptics(ec_det_cyc, stp, dz_dx, dz_dy)
+            return s_dt_k, _enrich_syn_with_pwat_climo(sdict, mid_dt)
         with ThreadPoolExecutor(max_workers=5) as ex:
             for s_dt_k, sdict in ex.map(_grab_syn, ero_days):
                 ec_syn_by_day[s_dt_k] = sdict

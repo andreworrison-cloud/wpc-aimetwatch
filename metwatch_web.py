@@ -1045,6 +1045,13 @@ details.adv-drawer > summary::-webkit-details-marker { display:none; }
           </label>
           <span id="tleValidSpan" style="color:#6fd3ff;font-weight:700;">--</span>
         </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;font-size:10px;color:#b8d0e0;margin-bottom:3px;">
+          <label style="display:flex;align-items:center;gap:5px;cursor:pointer;">
+            <input type="checkbox" id="chk-lcOverlay" checked onchange="renderTleOnMap()" style="margin:0;accent-color:#ffca28;" />
+            LightningCast v2 Contours (GOES ABI+MRMS)
+          </label>
+          <span id="lcMetaSpan" style="color:#ffd54f;font-weight:700;">--</span>
+        </div>
         <div style="margin:5px 0 4px 0;padding:5px 6px;background:#071019;border:1px solid rgba(255,255,255,0.08);border-radius:4px;font-size:9.8px;color:#9fb8ca;">
           <div style="margin-bottom:3px;"><b style="color:#d4ecff;">Map Shading:</b> % of TLE members &ge;75% FFG (&ge;0.5&quot;) or heavy rain (3h&ge;1.5&quot; / 6h&ge;2.25&quot;)</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
@@ -1100,17 +1107,17 @@ details.adv-drawer > summary::-webkit-details-marker { display:none; }
           <div class="metric">
             <div class="lbl">P(ANY FFW)</div>
             <div class="val" id="mlAnyVal">--</div>
-            <div class="subv" id="mlAnySub">@44%</div>
+            <div class="subv" id="mlAnySub">@37%</div>
           </div>
           <div class="metric">
             <div class="lbl">P(CON+FFE)</div>
             <div class="val" id="mlConVal">--</div>
-            <div class="subv" id="mlConSub">@32%</div>
+            <div class="subv" id="mlConSub">@37%</div>
           </div>
           <div class="metric">
             <div class="lbl">P(FFE)</div>
             <div class="val" id="mlFfeVal">--</div>
-            <div class="subv" id="mlFfeSub">@11%</div>
+            <div class="subv" id="mlFfeSub">@14%</div>
           </div>
         </div>
         <div class="kv" style="margin-top:6px;"><span>Input Source</span><strong id="mlSrcVal" style="color:#6fd3ff;">--</strong></div>
@@ -1343,12 +1350,12 @@ details.adv-drawer > summary::-webkit-details-marker { display:none; }
             <span class="fld-lbl">Stage 2 ML Hindcast (Obs PARDIG &middot; LOYO)</span>
             <select id="mlFilter" onchange="renderReplayLayer()">
               <option value="ALL">All Stage 2 ML Scores</option>
-              <option value="ANY_ALERT">ML Any-FFW Alert (&ge;44%)</option>
-              <option value="CON_ALERT">ML High-Impact Con+FFE (&ge;32%)</option>
-              <option value="FFE_ALERT">ML FFE Risk Alert (&ge;11%)</option>
+              <option value="ANY_ALERT">ML Any-FFW Alert (&ge;37%)</option>
+              <option value="CON_ALERT">ML High-Impact Con+FFE (&ge;37%)</option>
+              <option value="FFE_ALERT">ML FFE Risk Alert (&ge;14%)</option>
               <option value="FFE_EXTREME">ML Extreme FFE Risk (&ge;20%)</option>
-              <option value="ML_MISS_HIGH">Audit: Obs Con+/FFE Missed by ML (&lt;32%)</option>
-              <option value="ML_FA_HIGH">Audit: ML High-Impact False Alarm (&ge;32%)</option>
+              <option value="ML_MISS_HIGH">Audit: Obs Con+/FFE Missed by ML (&lt;37%)</option>
+              <option value="ML_FA_HIGH">Audit: ML High-Impact False Alarm (&ge;37%)</option>
             </select>
           </div>
 
@@ -2105,9 +2112,9 @@ function clearEvaluation() {
   ].forEach(id => setTxt(id, "--"));
   ["ffg1m", "ffg3m", "ffg6m"].forEach(id => setTxt(id, "mean --"));
   ["mlAnyVal", "mlConVal", "mlFfeVal"].forEach(resetCol);
-  setTxt("mlAnySub", "@44%");
-  setTxt("mlConSub", "@32%");
-  setTxt("mlFfeSub", "@11%");
+  setTxt("mlAnySub", "@37%");
+  setTxt("mlConSub", "@37%");
+  setTxt("mlFfeSub", "@14%");
 
   const scars = document.getElementById("scarList");
   if (scars) scars.innerHTML = "";
@@ -2240,18 +2247,18 @@ function _mlProbColor(pct, tier) {
   if (pct == null || !Number.isFinite(pct)) return "#e8f2fa";
   if (tier === "ffe") {
     if (pct >= 20) return "#ff00ff";
-    if (pct >= 11) return "#ff4d4d";
+    if (pct >= 14) return "#ff4d4d";
     if (pct >= 5) return "#ff9800";
     return "#69f0ae";
   }
   if (tier === "con") {
     if (pct >= 60) return "#ff00ff";
-    if (pct >= 32) return "#ff4d4d";
+    if (pct >= 37) return "#ff4d4d";
     if (pct >= 18) return "#ff9800";
     return "#69f0ae";
   }
   if (pct >= 70) return "#ff4d4d";
-  if (pct >= 44) return "#ff9800";
+  if (pct >= 37) return "#ff9800";
   return "#69f0ae";
 }
 
@@ -2649,22 +2656,22 @@ function showReplayDetail(feat, zoomTo = true) {
     <div class="kv"><span>Area &ge;1" / &ge;2"</span><strong>${p.pardig_frac_ge_1in_pct}% / ${p.pardig_frac_ge_2in_pct}%</strong></div>
     ${p.ml_any_pct != null ? `
     <div style="margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.08);">
-      <div class="fld-lbl" style="margin-bottom:4px;">Stage 2 ML Hindcast (LOYO Out-of-Sample)</div>
+      <div class="fld-lbl" style="margin-bottom:4px;">Stage 2 ML Hindcast (${p.ml_model_ver || 'v3.0'} LOYO Out-of-Sample)</div>
       <div class="grid3">
         <div class="metric">
           <div class="lbl">P(ANY FFW)</div>
           <div class="val" style="font-size:13px;color:${_mlProbColor(Number(p.ml_any_pct), 'any')};">${Number(p.ml_any_pct).toFixed(1)}%</div>
-          <div class="subv">${Number(p.ml_any_pct) >= 44 ? 'ALERT' : 'below'} @44%</div>
+          <div class="subv">${Number(p.ml_any_pct) >= 37 ? 'ALERT' : 'below'} @37%</div>
         </div>
         <div class="metric">
           <div class="lbl">P(CON+FFE)</div>
           <div class="val" style="font-size:13px;color:${_mlProbColor(Number(p.ml_con_pct), 'con')};">${Number(p.ml_con_pct).toFixed(1)}%</div>
-          <div class="subv">${Number(p.ml_con_pct) >= 32 ? 'HIGH-IMP' : 'below'}${p.ml_con_mode === 'PRE_IBW_OOS' ? ' (pre-IBW)' : ' @32%'}</div>
+          <div class="subv">${Number(p.ml_con_pct) >= 37 ? 'HIGH-IMP' : 'below'}${p.ml_con_mode === 'PRE_IBW_OOS' ? ' (pre-IBW)' : ' @37%'}</div>
         </div>
         <div class="metric">
           <div class="lbl">P(FFE)</div>
           <div class="val" style="font-size:13px;color:${_mlProbColor(Number(p.ml_ffe_pct), 'ffe')};">${Number(p.ml_ffe_pct).toFixed(1)}%</div>
-          <div class="subv">${Number(p.ml_ffe_pct) >= 11 ? 'FFE RISK' : 'below'} @11%</div>
+          <div class="subv">${Number(p.ml_ffe_pct) >= 14 ? 'FFE RISK' : 'below'} @14%</div>
         </div>
       </div>
       <div class="kv" style="margin-top:5px;"><span>Area / ETOPO5 Relief</span><strong>${p.s2_area_km2 != null ? Math.round(Number(p.s2_area_km2)).toLocaleString() : '--'} km\u00b2 / ${p.s2_relief_m != null ? Math.round(Number(p.s2_relief_m)) : '--'}m</strong></div>
@@ -2792,12 +2799,12 @@ function renderReplayLayer(fitMap = false) {
       if (p.ml_any_pct == null) return false;
       const ma = Number(p.ml_any_pct), mc = Number(p.ml_con_pct), mf = Number(p.ml_ffe_pct);
       const isHi = (tier === "CONSIDERABLE" || tier === "EMERGENCY");
-      if (mlF === "ANY_ALERT" && ma < 44) return false;
-      if (mlF === "CON_ALERT" && mc < 32) return false;
-      if (mlF === "FFE_ALERT" && mf < 11) return false;
+      if (mlF === "ANY_ALERT" && ma < 37) return false;
+      if (mlF === "CON_ALERT" && mc < 37) return false;
+      if (mlF === "FFE_ALERT" && mf < 14) return false;
       if (mlF === "FFE_EXTREME" && mf < 20) return false;
-      if (mlF === "ML_MISS_HIGH" && !(isHi && mc < 32)) return false;
-      if (mlF === "ML_FA_HIGH" && !(!isHi && mc >= 32)) return false;
+      if (mlF === "ML_MISS_HIGH" && !(isHi && mc < 37)) return false;
+      if (mlF === "ML_FA_HIGH" && !(!isHi && mc >= 37)) return false;
     }
     if (search && !String(p.mpd_num || "").toLowerCase().includes(search)) return false;
     return true;
@@ -2909,13 +2916,15 @@ var tleActiveWin = "ACT_NOW_0_6H";
 var tlePollTimer = null;
 var tleHeatGroup = null;
 var tleCandGroup = null;
+var tleLcGroup = null;
 
 function _ensureTleGroups() {
   if (!tleHeatGroup && typeof map !== "undefined" && map) {
     tleHeatGroup = L.layerGroup().addTo(map);
     tleCandGroup = L.layerGroup().addTo(map);
+    tleLcGroup = L.layerGroup().addTo(map);
   }
-  return Boolean(tleHeatGroup && tleCandGroup);
+  return Boolean(tleHeatGroup && tleCandGroup && tleLcGroup);
 }
 
 function syncTleMapVisibility(visible) {
@@ -2928,6 +2937,13 @@ function syncTleMapVisibility(visible) {
   } else {
     if (map.hasLayer(tleHeatGroup)) map.removeLayer(tleHeatGroup);
     if (map.hasLayer(tleCandGroup)) map.removeLayer(tleCandGroup);
+  }
+  const chkLc = document.getElementById("chk-lcOverlay");
+  const wantLc = visible && (!chkLc || chkLc.checked);
+  if (wantLc) {
+    if (!map.hasLayer(tleLcGroup)) tleLcGroup.addTo(map);
+  } else {
+    if (map.hasLayer(tleLcGroup)) map.removeLayer(tleLcGroup);
   }
 }
 
@@ -2952,11 +2968,42 @@ function _tleCandColor(tier) {
   return "#4fc3f7";
 }
 
+function _renderLightningCastOnMap(isLiveVis) {
+  if (!_ensureTleGroups()) return;
+  tleLcGroup.clearLayers();
+  const lcSpan = document.getElementById("lcMetaSpan");
+  const lcGj = tlePayload?.lightningcast_geojson;
+  const feats = lcGj?.features || [];
+  if (lcSpan) {
+    const fMeta = tlePayload?.feeds || {};
+    lcSpan.textContent = fMeta.lightningcast_ok ? `${feats.length} contours` : "NA";
+  }
+  const chkLc = document.getElementById("chk-lcOverlay");
+  if (!isLiveVis || !feats.length || (chkLc && !chkLc.checked)) {
+    if (map.hasLayer(tleLcGroup)) map.removeLayer(tleLcGroup);
+    return;
+  }
+  const lcLayer = L.geoJSON(lcGj, {
+    style: feat => {
+      const p = Number(feat?.properties?.PROBABILITY || 0);
+      const col = p >= 50 ? "#ff2e63" : (p >= 25 ? "#ff9800" : "#ffd54f");
+      return { color: col, weight: p >= 50 ? 2.0 : 1.3, fillColor: col, fillOpacity: p >= 50 ? 0.16 : 0.08, dashArray: p >= 25 ? null : "3 3" };
+    },
+    onEachFeature: (feat, lyr) => {
+      const p = Number(feat?.properties?.PROBABILITY || 0);
+      lyr.bindTooltip(`LightningCast v2: ${p}% (60-min CI)`, { sticky: true });
+    }
+  });
+  lcLayer.addTo(tleLcGroup);
+  if (!map.hasLayer(tleLcGroup)) tleLcGroup.addTo(map);
+}
+
 function renderTleOnMap() {
   if (!_ensureTleGroups()) return;
   tleHeatGroup.clearLayers();
   tleCandGroup.clearLayers();
   const isLiveVis = activeTab === "live" || !document.getElementById("pauseLiveChk")?.checked;
+  _renderLightningCastOnMap(isLiveVis);
   const chk = document.getElementById("chk-tleOverlay");
   if (!tlePayload || !isLiveVis || (chk && !chk.checked)) {
     syncTleMapVisibility(false);
@@ -3079,15 +3126,29 @@ function renderTleRecommenderUI() {
     const ms = c.ml_summary || {};
     const qs = c.qpf_summary || {};
     const hs = c.hydro_surface || {};
+    const fh = c.flash_hydro || {};
+    const me = c.meso_env || {};
+    const lc = c.lightningcast || {};
     const sCls = hs.soil_flag === "SATURATED" ? "hot" : (hs.soil_flag === "MOIST" ? "cool" : "mute");
     const uCls = hs.urban_flag === "HIGH URBAN" ? "warm" : (hs.urban_flag === "URBAN/METRO" ? "cool" : "mute");
+    const fCls = fh.flag === "EXTREME" ? "hot" : (fh.flag === "HIGH" ? "warm" : (fh.flag === "ELEVATED" ? "cool" : "mute"));
+    const lCls = (lc.lc_max_prob_pct || 0) >= 50 ? "hot" : ((lc.lc_max_prob_pct || 0) >= 25 ? "warm" : ((lc.lc_max_prob_pct || 0) >= 10 ? "cool" : "mute"));
     const soilBadge = hs.soil_mean_pct != null
       ? `<span class="tle-flag ${sCls}">SOIL ${hs.soil_flag} (${hs.soil_mean_pct}% &middot; p90 ${hs.soil_p90_pct}%)</span>`
       : "";
     const urbBadge = (hs.urban_p95_pct != null || hs.urban_max_pct != null)
       ? `<span class="tle-flag ${uCls}">${hs.urban_flag} (p95 ${hs.urban_p95_pct ?? hs.urban_max_pct}% &middot; avg ${hs.urban_mean_pct}%)</span>`
       : "";
-    const flagStrip = (soilBadge || urbBadge) ? `<div class="tle-flags">${soilBadge}${urbBadge}</div>` : "";
+    const flashBadge = (fh.crest_max != null || fh.ffgmax_max_pct != null)
+      ? `<span class="tle-flag ${fCls}" title="MRMS FLASH 1-km block-max hydrology">FLASH ${fh.flag} (CREST ${fh.crest_max ?? "--"} &middot; FFG ${fh.ffgmax_max_pct ?? "--"}% &middot; ARI ${fh.arimax_max_yr ?? "--"}y)</span>`
+      : "";
+    const lcBadge = (lc.lc_status && lc.lc_status !== "UNAVAILABLE" && (lc.lc_max_prob_pct || 0) >= 10)
+      ? `<span class="tle-flag ${lCls}" title="NOAA/CIMSS LightningCast v2 (GOES ABI + MRMS) 60-min CI">LCv2 ${lc.lc_max_prob_pct}% (${lc.lc_status})</span>`
+      : "";
+    const mesoLine = (me.pwat_mm_max != null || me.mucape_max != null)
+      ? `<br><b>Meso (HRRR f00):</b> PWAT ${me.pwat_mm_max ?? "--"}mm (${me.pwat_pct_max ?? "--"}%) &middot; CAPE ${me.mucape_max ?? "--"} &middot; MFC ${me.mfc850_max != null ? (me.mfc850_max >= 0 ? "+" : "") + me.mfc850_max : "--"} &middot; Corfidi ${me.corfidi_kt_min ?? "--"}kt`
+      : "";
+    const flagStrip = (soilBadge || urbBadge || flashBadge || lcBadge) ? `<div class="tle-flags">${flashBadge}${lcBadge}${soilBadge}${urbBadge}</div>` : "";
     const memRows = (c.members || []).map(m =>
       `<tr><td>${m.model} ${String(m.cycle).slice(-4)}Z</td><td>${m.any_pct}%</td><td>${m.con_pct}%</td><td>${m.peak_3hr_in}"</td><td>${m.max_ffg_pct}%</td></tr>`
     ).join("");
@@ -3098,14 +3159,14 @@ function renderTleRecommenderUI() {
           <span class="tle-status-tag">${c.mpd_status}</span>
         </div>
         <div class="tle-mini-grid">
-          <div class="tle-mini-box"><div class="l">ANY FFW</div><div class="v" style="color:${ms.mean_any_pct>=44?'#ff9800':'#dce8f2'};">${ms.mean_any_pct}%</div><div class="s">p75 ${ms.p75_any_pct}%</div></div>
-          <div class="tle-mini-box"><div class="l">CON+FFE</div><div class="v" style="color:${ms.mean_con_pct>=32?'#ff5252':'#dce8f2'};">${ms.mean_con_pct}%</div><div class="s">p75 ${ms.p75_con_pct}%</div></div>
-          <div class="tle-mini-box"><div class="l">FFE</div><div class="v" style="color:${ms.mean_ffe_pct>=11?'#ff66ff':'#dce8f2'};">${ms.mean_ffe_pct}%</div><div class="s">p75 ${ms.p75_ffe_pct}%</div></div>
+          <div class="tle-mini-box"><div class="l">ANY FFW</div><div class="v" style="color:${ms.mean_any_pct>=37?'#ff9800':'#dce8f2'};">${ms.mean_any_pct}%</div><div class="s">p75 ${ms.p75_any_pct}%</div></div>
+          <div class="tle-mini-box"><div class="l">CON+FFE</div><div class="v" style="color:${ms.mean_con_pct>=37?'#ff5252':'#dce8f2'};">${ms.mean_con_pct}%</div><div class="s">p75 ${ms.p75_con_pct}%</div></div>
+          <div class="tle-mini-box"><div class="l">FFE</div><div class="v" style="color:${ms.mean_ffe_pct>=14?'#ff66ff':'#dce8f2'};">${ms.mean_ffe_pct}%</div><div class="s">p75 ${ms.p75_ffe_pct}%</div></div>
         </div>
         <div class="tle-meta-line">
-          <b>ML &ge;44% Support:</b> ${ms.any_support}/${c.n_members} (HRRR ${ms.hrrr_support} &middot; RRFS ${ms.rrfs_support})<br>
+          <b>ML &ge;37% Support:</b> ${ms.any_support}/${c.n_members} (HRRR ${ms.hrrr_support} &middot; RRFS ${ms.rrfs_support})<br>
           <b>QPF (Med 0.1&deg;):</b> 1h ${qs.med_peak_1hr_in}" &middot; 3h ${qs.med_peak_3hr_in}" &middot; 6h ${qs.med_total_max_in}" &middot; <b>FFG ${qs.med_ffg_pct}%</b><br>
-          <b>Obs MRMS 3h:</b> ${qs.mrms_3hr_max_in}" &middot; <b>CPC 7d:</b> ${c.cpc_ant_7d_in}" &middot; <b>Center:</b> ${c.centroid[0]}N, ${c.centroid[1]}W
+          <b>Obs MRMS 3h:</b> ${qs.mrms_3hr_max_in}" &middot; <b>CPC 7d:</b> ${c.cpc_ant_7d_in}" &middot; <b>Center:</b> ${c.centroid[0]}N, ${c.centroid[1]}W${mesoLine}
         </div>
         ${flagStrip}
         <div class="row" style="margin-top:5px;">
@@ -3394,13 +3455,13 @@ function generateMpdDraft() {
   const conNum = parseFloat(pCon) || 0;
   const ffeNum = parseFloat(pFfe) || 0;
   let tag = "MONITOR / BELOW MPD THRESHOLD";
-  let tagWhy = `P(Any FFW) ${pAny} is below the 44% alert threshold.`;
-  if (anyNum >= 65 || conNum >= 35 || ffeNum >= 15) {
+  let tagWhy = `P(Any FFW) ${pAny} is below the 37% alert threshold.`;
+  if (anyNum >= 65 || conNum >= 37 || ffeNum >= 14) {
     tag = "LIKELY (High-Impact / Consider Con+ Language)";
-    tagWhy = `P(Any FFW) ${pAny} (>=65%) and/or P(Con+FFE) ${pCon} (>=35%) with P(FFE) ${pFfe}.`;
-  } else if (anyNum >= 44 || conNum >= 32) {
+    tagWhy = `P(Any FFW) ${pAny} (>=65%) and/or P(Con+FFE) ${pCon} (>=37%) with P(FFE) ${pFfe}.`;
+  } else if (anyNum >= 37) {
     tag = "POSSIBLE";
-    tagWhy = `P(Any FFW) ${pAny} exceeds the 44% alert threshold while Con+FFE (${pCon}) stays moderate.`;
+    tagWhy = `P(Any FFW) ${pAny} exceeds the 37% alert threshold while Con+FFE (${pCon}) stays below 37%.`;
   }
 
   const tm = (d.ufvs_calibration || {}).tier_medians_active || (d.ufvs_calibration || {}).tier_medians_ibw || {};
@@ -3413,11 +3474,27 @@ function generateMpdDraft() {
     const ms = tc.ml_summary || {};
     const qs = tc.qpf_summary || {};
     const hs = tc.hydro_surface || {};
-    drivers.push(`- TLE Consensus: ${ms.any_support}/${tc.n_members} members >=44% (HRRR ${ms.hrrr_support}, RRFS ${ms.rrfs_support}); med FFG ${qs.med_ffg_pct}%; MRMS 3h obs ${qs.mrms_3hr_max_in}".`);
+    drivers.push(`- TLE Consensus: ${ms.any_support}/${tc.n_members} members >=37% (HRRR ${ms.hrrr_support}, RRFS ${ms.rrfs_support}); med FFG ${qs.med_ffg_pct}%; MRMS 3h obs ${qs.mrms_3hr_max_in}".`);
     if (hs.soil_mean_pct != null || hs.urban_mean_pct != null) {
       const sPart = hs.soil_mean_pct != null ? `HRRR Soil ${hs.soil_flag} (${hs.soil_mean_pct}%, p90 ${hs.soil_p90_pct}%)` : "";
       const uPart = hs.urban_mean_pct != null ? `NLCD Urban ${hs.urban_flag} (p95 ${hs.urban_p95_pct ?? hs.urban_max_pct}%, avg ${hs.urban_mean_pct}%)` : "";
       drivers.push(`- Surface Sensitivity: ${[sPart, uPart].filter(Boolean).join(" | ")}.`);
+    }
+    const fh = tc.flash_hydro || {};
+    const me = tc.meso_env || {};
+    const lc = tc.lightningcast || {};
+    const hydroParts = [];
+    if (fh.crest_max != null || fh.ffgmax_max_pct != null) {
+      hydroParts.push(`MRMS FLASH ${fh.flag} (CREST ${fh.crest_max ?? "--"} m3/s/km2, FFGMAX ${fh.ffgmax_max_pct ?? "--"}%, ARI ${fh.arimax_max_yr ?? "--"}y, Soil ${fh.soil_mean_pct ?? "--"}%)`);
+    }
+    if (me.pwat_mm_max != null) {
+      hydroParts.push(`HRRR f00 PWAT ${me.pwat_mm_max}mm (${me.pwat_pct_max ?? "--"}% norm), MUCAPE ${me.mucape_max ?? "--"} J/kg, MFC ${me.mfc850_max ?? "--"}, Corfidi ${me.corfidi_kt_min ?? "--"}kt`);
+    }
+    if (lc.lc_status && lc.lc_status !== "UNAVAILABLE") {
+      hydroParts.push(`LightningCast v2 ${lc.lc_max_prob_pct}% (${lc.lc_status})`);
+    }
+    if (hydroParts.length) {
+      drivers.push(`- Hydro/Meso Telemetry: ${hydroParts.join(" | ")}.`);
     }
   }
   drivers.push(`- QPF (${dur}-hr, 0.1-deg): 1h ${p1}" | 3h ${p3}"${ffgRatio} | Max ${tot}" | Area >=1": ${f1}%.`);
@@ -4148,16 +4225,81 @@ def _get_etopo5_conus():
     return _ETOPO5_CONUS_CACHE
 
 
-def _get_live_cpc_stack():
-    """Loads recent 2-year CPC CONUS daily precip (inches), refreshing current year at most every 6h."""
+_CPC_HIST_CACHE: Dict[str, Any] = {"years": None, "stack": None, "dates": None, "date_to_idx": {}, "lats": None, "lons": None}
+
+
+def _get_live_cpc_stack(target_year: Optional[int] = None) -> Dict[str, Any]:
     import numpy as _np
     import pandas as _pd
     import xarray as _xr
     from pathlib import Path as _Path
 
     now_ts = time.time()
-    if _CPC_LIVE_CACHE["stack"] is not None and (now_ts - _CPC_LIVE_CACHE["loaded_ts"]) < 21600:
-        return _CPC_LIVE_CACHE
+    cur_yr = datetime.now(timezone.utc).year
+    is_hist_req = target_year is not None
+    yr_hi = int(target_year) if is_hist_req else cur_yr
+    yrs_want = [yr_hi - 1, yr_hi]
+
+    if not is_hist_req:
+        if _CPC_LIVE_CACHE["stack"] is not None and (now_ts - _CPC_LIVE_CACHE["loaded_ts"]) < 21600:
+            return _CPC_LIVE_CACHE
+    else:
+        if yr_hi == cur_yr and _CPC_LIVE_CACHE["stack"] is not None:
+            return _CPC_LIVE_CACHE
+        if _CPC_HIST_CACHE["stack"] is not None and _CPC_HIST_CACHE["years"] == tuple(yrs_want):
+            return _CPC_HIST_CACHE
+
+    cache_dir = _Path("stage2_cache")
+    cache_dir.mkdir(exist_ok=True)
+    search_dirs = [cache_dir, _Path("cache"), _Path("benchmark_results/cache")]
+
+    # Refresh current-year RT feed ONLY in live mode (never trigger network during historical replays)
+    if not is_hist_req:
+        cur_nc = cache_dir / f"cpc_us_{cur_yr}.nc"
+        need_dl = (not cur_nc.exists()) or ((now_ts - cur_nc.stat().st_mtime) > 21600)
+        if need_dl:
+            try:
+                u = f"https://downloads.psl.noaa.gov/Datasets/cpc_us_precip/RT/precip.V1.0.{cur_yr}.nc"
+                r = requests.get(u, headers=HEADERS, timeout=20)
+                if r.ok and len(r.content) > 100_000:
+                    tmp_nc = cache_dir / f"cpc_us_{cur_yr}.nc.tmp"
+                    tmp_nc.write_bytes(r.content)
+                    tmp_nc.replace(cur_nc)
+            except Exception:
+                pass
+
+    arrays = []
+    dates = []
+    lats = lons = None
+    for yr in yrs_want:
+        nc = next((d / f"cpc_us_{yr}.nc" for d in search_dirs if (d / f"cpc_us_{yr}.nc").exists()), None)
+        if nc is None:
+            continue
+        try:
+            with _xr.open_dataset(nc) as ds:
+                if lats is None:
+                    lats = ds["lat"].values.astype(_np.float64)
+                    lons_360 = ds["lon"].values.astype(_np.float64)
+                    lons = _np.where(lons_360 > 180.0, lons_360 - 360.0, lons_360)
+                p_mm = ds["precip"].values.astype(_np.float32)
+                p_mm = _np.where((p_mm >= 0.0) & (p_mm <= 700.0), p_mm, _np.nan)
+                arrays.append(p_mm / _np.float32(25.4))
+                dates.extend(t.date() for t in _pd.to_datetime(ds["time"].values))
+        except Exception:
+            continue
+
+    target_cache = _CPC_HIST_CACHE if is_hist_req else _CPC_LIVE_CACHE
+    if arrays and lats is not None and lons is not None:
+        target_cache.update({
+            "loaded_ts": now_ts,
+            "years": tuple(yrs_want),
+            "stack": _np.concatenate(arrays, axis=0),
+            "dates": dates,
+            "date_to_idx": {d: i for i, d in enumerate(dates)},
+            "lats": lats,
+            "lons": lons,
+        })
+    return target_cache
 
     cache_dir = _Path("stage2_cache")
     cache_dir.mkdir(exist_ok=True)
@@ -4235,7 +4377,7 @@ def _poly_grid_mask(geom: Polygon, lats, lons):
     return r_idx, c_idx, m
 
 
-def extract_live_stage2_context(poly: Polygon) -> Dict[str, Any]:
+def extract_live_stage2_context(poly: Polygon, valid_utc: Optional[Any] = None) -> Dict[str, Any]:
     """Computes live polygon geometry, ETOPO5 topography, and latest CPC 1d-30d wetness (<15ms)."""
     import math as _math
     import numpy as _np
@@ -4297,13 +4439,26 @@ def extract_live_stage2_context(poly: Polygon) -> Dict[str, Any]:
         ctx["elev_std_m"] = round(float(_np.std(ev)), 1)
         ctx["etopo5_ok"] = True
 
-    # CPC Antecedent Precipitation (strict 12Z gauge-day boundary, fallback to latest available day)
-    cpc = _get_live_cpc_stack()
+    # CPC Antecedent Precipitation (strict 12Z gauge-day boundary; replay-pure when valid_utc provided)
+    explicit_cpc_ts = False
+    if isinstance(valid_utc, datetime):
+        now_utc = valid_utc.astimezone(timezone.utc) if valid_utc.tzinfo else valid_utc.replace(tzinfo=timezone.utc)
+        explicit_cpc_ts = True
+    elif isinstance(valid_utc, str) and valid_utc.strip():
+        try:
+            now_utc = datetime.fromisoformat(valid_utc.strip().replace("Z", "+00:00"))
+            now_utc = now_utc.astimezone(timezone.utc) if now_utc.tzinfo else now_utc.replace(tzinfo=timezone.utc)
+            explicit_cpc_ts = True
+        except Exception:
+            now_utc = datetime.now(timezone.utc)
+    else:
+        now_utc = datetime.now(timezone.utc)
+
+    cpc = _get_live_cpc_stack(target_year=now_utc.year if explicit_cpc_ts else None)
     if cpc.get("stack") is not None and cpc.get("dates"):
         stack = cpc["stack"]
         d2i = cpc["date_to_idx"]
         cpc_lats, cpc_lons = cpc["lats"], cpc["lons"]
-        now_utc = datetime.now(timezone.utc)
         target_day = now_utc.date() if now_utc.hour >= 12 else (now_utc.date() - _td(days=1))
         end_i = d2i.get(target_day)
         as_of_d = target_day
@@ -4314,11 +4469,12 @@ def extract_live_stage2_context(poly: Polygon) -> Dict[str, Any]:
                     end_i = d2i[cand]
                     as_of_d = cand
                     break
-        if end_i is None and len(cpc["dates"]) >= 30:
+        # Anti-leakage guard: allow latest-day RT fallback ONLY in live mode, never on historical timestamps
+        if end_i is None and (not explicit_cpc_ts) and len(cpc["dates"]) >= 30:
             end_i = len(cpc["dates"]) - 1
             as_of_d = cpc["dates"][end_i]
 
-        if end_i is not None and end_i >= 29:
+        if end_i is not None and end_i >= 29 and (cpc["dates"][end_i] - cpc["dates"][end_i - 29]).days == 29:
             sl = slice(end_i - 29, end_i + 1)
             cr, cc, cm = _poly_grid_mask(poly, cpc_lats, cpc_lons)
             vals_30 = None
@@ -4350,6 +4506,18 @@ def extract_live_stage2_context(poly: Polygon) -> Dict[str, Any]:
     return ctx
 
 
+_STAGE2_V3_SHADOW_BUNDLES: Optional[Dict[str, Any]] = None
+_LIVE_V3_ENV_CACHE: Dict[str, Any] = {"ts": 0.0, "flash": None, "hrrr": None}
+
+
+def reload_stage2_prod_bundles() -> Dict[str, Any]:
+    """Clears cached Stage 2 bundles so promoted or rolled-back .joblib files hot-reload cleanly."""
+    global _STAGE2_PROD_BUNDLES, _STAGE2_V3_SHADOW_BUNDLES
+    _STAGE2_PROD_BUNDLES = None
+    _STAGE2_V3_SHADOW_BUNDLES = None
+    return _load_stage2_prod_bundles()
+
+
 def _load_stage2_prod_bundles() -> Dict[str, Any]:
     global _STAGE2_PROD_BUNDLES
     if _STAGE2_PROD_BUNDLES is not None:
@@ -4367,6 +4535,76 @@ def _load_stage2_prod_bundles() -> Dict[str, Any]:
             loaded[key] = joblib.load(fp)
     _STAGE2_PROD_BUNDLES = loaded
     return _STAGE2_PROD_BUNDLES
+
+
+def _load_stage2_v3_shadow_bundles() -> Dict[str, Any]:
+    global _STAGE2_V3_SHADOW_BUNDLES
+    if _STAGE2_V3_SHADOW_BUNDLES is not None:
+        return _STAGE2_V3_SHADOW_BUNDLES
+    import joblib
+    from pathlib import Path as _Path
+    loaded: Dict[str, Any] = {}
+    for key, fn in [
+        ("any_ffw", "stage2_v3_flash_hrrr_any_ffw.joblib"),
+        ("con_ffe", "stage2_v3_flash_hrrr_con_ffe.joblib"),
+        ("ffe",     "stage2_v3_flash_hrrr_ffe.joblib"),
+    ]:
+        fp = _Path("models") / fn
+        if fp.exists():
+            loaded[key] = joblib.load(fp)
+    _STAGE2_V3_SHADOW_BUNDLES = loaded
+    return _STAGE2_V3_SHADOW_BUNDLES
+
+
+def _is_stage2_v3_suite(bundles: Dict[str, Any]) -> bool:
+    hcols = (bundles.get("any_ffw") or {}).get("hydro_cols") or []
+    return any(str(c).startswith(("urban_0p1_", "nlcd_", "flash_", "hrrr_")) for c in hcols)
+
+
+def _predict_stage2_any_version_suite(df_row, bundles: Dict[str, Any]) -> Dict[str, Any]:
+    if _is_stage2_v3_suite(bundles):
+        from benchmark_v21_vs_v3_gate import predict_stage2_v3_suite
+        return predict_stage2_v3_suite(df_row, bundles)
+    from train_stage2_opt import predict_stage2_v2_suite
+    return predict_stage2_v2_suite(df_row, bundles)
+
+
+def _enrich_hctx_for_v3(poly: Polygon, hctx: Dict[str, Any], allow_live_fetch: bool = False) -> Dict[str, Any]:
+    """Attaches cached 0.1-deg NLCD (+ optional live 5-min cached FLASH/HRRR) when v3 features are needed."""
+    out = dict(hctx)
+    if "urban_0p1_mean_pct" not in out and "nlcd_urban_mean_pct" not in out:
+        try:
+            import tle_qpf_engine as _tqe
+            from train_stage2_flash_hrrr import extract_polygon_nlcd_0p1_features as _ext_nlcd
+            if _tqe.NLCD_URBAN_PATH.exists():
+                out.update(_ext_nlcd(poly, _tqe.load_or_fetch_nlcd_urban_0p1()))
+        except Exception:
+            pass
+    if allow_live_fetch and "flash_crest_max" not in out:
+        try:
+            import met_hydro_features as _mhf
+            now_s = time.time()
+            if _LIVE_V3_ENV_CACHE["flash"] is None or (now_s - float(_LIVE_V3_ENV_CACHE["ts"])) > 300.0:
+                _LIVE_V3_ENV_CACHE["flash"] = _mhf.fetch_mrms_flash_0p1(None)
+                _LIVE_V3_ENV_CACHE["hrrr"] = _mhf.fetch_hrrr_f00_env_0p1(None)
+                _LIVE_V3_ENV_CACHE["ts"] = now_s
+            out.update(
+                _mhf.extract_polygon_flash_hrrr_features(
+                    poly,
+                    _LIVE_V3_ENV_CACHE["flash"] or {"ok": False},
+                    _LIVE_V3_ENV_CACHE["hrrr"] or {"ok": False},
+                )
+            )
+        except Exception:
+            pass
+    try:
+        from train_stage2_flash_hrrr import FLASH_RAW_COLS as _FRC, HRRR_RAW_COLS as _HRC
+        for _rc in (_FRC + _HRC):
+            if _rc not in out:
+                out[_rc] = float("nan")
+    except Exception:
+        pass
+    return out
 
 
 _SHAP_GROUP_MAP = {
@@ -4460,6 +4698,14 @@ def _shap_group_name(col: str) -> str:
         return "Antecedent Rain"
     if col.startswith("elev_") or "relief" in col:
         return "Terrain Relief"
+    if "urban_0p1" in col or col.startswith("nlcd_") or "_nlcd" in col:
+        return "Urban Impervious"
+    if col.startswith("flash_") or "_flash_" in col:
+        return "MRMS FLASH Hydro"
+    if any(k in col for k in ("corfidi", "slow_mover", "mean_wind", "llj850", "mfc", "sfc_conv", "omega700", "forcing_idx", "ivt", "v850", "u850", "850_300")):
+        return "Storm Motion/Flux"
+    if col.startswith("hrrr_") or any(k in col for k in ("pwat", "mucape", "mlcape", "mucin", "wcd", "warm_rain", "lcl", "k_index")):
+        return "HRRR Moisture/CAPE"
     if col.startswith("pardig_") or col.startswith("p3_") or col.startswith("tot_"):
         return "1-3h Rain Rate"
     return col
@@ -4489,30 +4735,42 @@ def _compute_stage2_shap_drivers(
     z_ffe = _logit(suite["ffe"][0])
 
     per_tier: Dict[str, List[Dict[str, Any]]] = {}
+    is_v3_shap = _is_stage2_v3_suite(bundles)
+    if is_v3_shap:
+        from train_stage2_flash_hrrr import build_stage2_v3_features
     for tier_key in ("any_ffw", "con_ffe", "ffe"):
         b = bundles.get(tier_key)
         if not b:
             continue
         xfer = {"xfer_any_logit": _np.array([z_any]), "xfer_ffe_logit": _np.array([z_ffe])} if tier_key == "con_ffe" else None
-        X_hydro_all, _ = build_stage2_v2_features(df_row, b["dom_stats"], xfer_logits=xfer)
-        Xc = X_core_all.reindex(columns=b["core_cols"], fill_value=0.0)
-        Xh = X_hydro_all.reindex(columns=b["hydro_cols"], fill_value=0.0)
+        dom_st = b.get("dom_stats") or (bundles.get("any_ffw") or {}).get("dom_stats")
+        if is_v3_shap:
+            X_hydro_all, _ = build_stage2_v3_features(df_row, dom_st, xfer_logits=xfer)
+            Xh = X_hydro_all.reindex(columns=b["hydro_cols"]).astype(float)
+        else:
+            X_hydro_all, _ = build_stage2_v2_features(df_row, dom_st, xfer_logits=xfer)
+            Xh = X_hydro_all.reindex(columns=b["hydro_cols"], fill_value=0.0).astype(float)
+        Xc = X_core_all.reindex(columns=b["core_cols"], fill_value=0.0).astype(float)
 
-        mc = b.get("meta_calibrator")
-        if mc is not None and hasattr(mc, "coef_") and mc.coef_.size == 2:
+        mc = b.get("meta_calibrator") or b.get("stack_calibrator") or b.get("calibrator")
+        if mc is not None and hasattr(mc, "coef_") and mc.coef_.size >= 2:
             w_c, w_h = float(mc.coef_.ravel()[0]), float(mc.coef_.ravel()[1])
+        elif isinstance(b.get("meta_weights"), (list, tuple)) and len(b["meta_weights"]) >= 2:
+            w_c, w_h = float(b["meta_weights"][0]), float(b["meta_weights"][1])
         else:
             bs = b.get("blend_share") or {}
             w_c = float(bs.get("core_pct", 30.0)) / 100.0
             w_h = float(bs.get("hydro_pct", 70.0)) / 100.0
 
         c_contribs = []
-        for m in b.get("core_estimators") or []:
-            arr = _np.asarray(m.booster_.predict(Xc, pred_contrib=True), dtype=float)
+        for m in (b.get("core_estimators") or b.get("core_models") or []):
+            bst = m.booster_ if hasattr(m, "booster_") else m
+            arr = _np.asarray(bst.predict(Xc, pred_contrib=True), dtype=float)
             c_contribs.append(arr[0, :-1] if arr.ndim == 2 else arr[:-1])
         h_contribs = []
-        for m in b.get("hydro_estimators") or []:
-            arr = _np.asarray(m.booster_.predict(Xh, pred_contrib=True), dtype=float)
+        for m in (b.get("hydro_estimators") or b.get("hydro_models") or []):
+            bst = m.booster_ if hasattr(m, "booster_") else m
+            arr = _np.asarray(bst.predict(Xh, pred_contrib=True), dtype=float)
             h_contribs.append(arr[0, :-1] if arr.ndim == 2 else arr[:-1])
 
         group_dz: Dict[str, float] = {}
@@ -4546,6 +4804,38 @@ def _compute_stage2_shap_drivers(
                 detail = f"ETOPO5 relief {round(float(raw_row.get('elev_relief_m', 0)))} m"
             elif grp == "Storm Total/Area":
                 detail = f"Total max {raw_row.get('pardig_total_max_in', 0):.2f}\", >=1in {raw_row.get('pardig_frac_ge_1in_pct', 0):.0f}%"
+            elif grp == "MRMS FLASH Hydro":
+                _cr = raw_row.get("flash_crest_max")
+                _fg = raw_row.get("flash_ffgmax_max")
+                _parts = []
+                if _cr is not None and not _math.isnan(float(_cr)):
+                    _parts.append(f"CREST {float(_cr):.1f}")
+                if _fg is not None and not _math.isnan(float(_fg)):
+                    _parts.append(f"FFG {float(_fg):.0f}%")
+                detail = "MRMS FLASH " + (", ".join(_parts) if _parts else "hydrologic response")
+            elif grp == "HRRR Moisture/CAPE":
+                _pw = raw_row.get("hrrr_pwat_mm_max")
+                _pc = raw_row.get("hrrr_pwat_pct_max")
+                _cp = raw_row.get("hrrr_mucape_max")
+                _parts = []
+                if _pw is not None and not _math.isnan(float(_pw)):
+                    _parts.append(f"PWAT {float(_pw):.0f} mm" + (f" ({float(_pc):.0f}%)" if _pc is not None and not _math.isnan(float(_pc)) else ""))
+                if _cp is not None and not _math.isnan(float(_cp)):
+                    _parts.append(f"MUCAPE {float(_cp):.0f}")
+                detail = ", ".join(_parts) if _parts else "HRRR thermodynamic environment"
+            elif grp == "Storm Motion/Flux":
+                _cf = raw_row.get("hrrr_corfidi_kt_min")
+                _iv = raw_row.get("hrrr_ivt_proxy_max")
+                _parts = []
+                if _cf is not None and not _math.isnan(float(_cf)):
+                    _parts.append(f"Corfidi {float(_cf):.0f} kt")
+                if _iv is not None and not _math.isnan(float(_iv)):
+                    _parts.append(f"850-flux {float(_iv):.0f}")
+                detail = ", ".join(_parts) if _parts else "Propagation & moisture flux"
+            elif grp == "Urban Impervious":
+                _um = raw_row.get("urban_0p1_mean_pct") if raw_row.get("urban_0p1_mean_pct") is not None else raw_row.get("nlcd_urban_mean_pct")
+                _u9 = raw_row.get("urban_0p1_p90_pct") if raw_row.get("urban_0p1_p90_pct") is not None else raw_row.get("nlcd_urban_p90_pct")
+                detail = f"NLCD mean {float(_um):.1f}%, p90 {float(_u9):.0f}%" if (_um is not None and not _math.isnan(float(_um)) and _u9 is not None and not _math.isnan(float(_u9))) else "NLCD 0.1-deg impervious cover"
             ranked.append({
                 "label": grp,
                 "delta_pct": delta_pct,
@@ -4575,9 +4865,12 @@ def score_stage2_prod_ml(
     hydro_ctx: Optional[Dict[str, Any]] = None,
     prior_3h_ffw_count: Optional[int] = None,
     compute_shap: bool = True,
+    valid_utc: Optional[Any] = None,
+    include_v3_shadow: bool = False,
 ) -> Dict[str, Any]:
     """Runs the coherent 3-tier Stage 2 Production Suite (2016-2026) with live ETOPO5 + CPC."""
     import math as _math
+    import os as _os
     import pandas as _pd
     from train_stage2_opt import predict_stage2_v2_suite
 
@@ -4586,10 +4879,32 @@ def score_stage2_prod_ml(
         return {"status": "MODELS_MISSING", "error": "Run train_stage2_prod.py to build models/stage2_prod_*.joblib"}
 
     dom = ufvs_ctx.get("domain") or "Other / OCONUS"
-    now_utc = datetime.now(timezone.utc)
-    season = ufvs_ctx.get("season") or ("WARM" if 5 <= now_utc.month <= 9 else "COOL")
+    raw_vts = valid_utc
+    if raw_vts is None and isinstance(qpf_override, dict):
+        raw_vts = qpf_override.get("valid_utc") or qpf_override.get("issue_utc")
+    explicit_ts = False
+    if isinstance(raw_vts, datetime):
+        now_utc = raw_vts.astimezone(timezone.utc) if raw_vts.tzinfo else raw_vts.replace(tzinfo=timezone.utc)
+        explicit_ts = True
+    elif isinstance(raw_vts, str) and raw_vts.strip():
+        try:
+            now_utc = datetime.fromisoformat(raw_vts.strip().replace("Z", "+00:00"))
+            if now_utc.tzinfo is None:
+                now_utc = now_utc.replace(tzinfo=timezone.utc)
+            else:
+                now_utc = now_utc.astimezone(timezone.utc)
+            explicit_ts = True
+        except Exception:
+            now_utc = datetime.now(timezone.utc)
+    else:
+        now_utc = datetime.now(timezone.utc)
+    season = ("WARM" if 5 <= now_utc.month <= 9 else "COOL") if explicit_ts else (ufvs_ctx.get("season") or ("WARM" if 5 <= now_utc.month <= 9 else "COOL"))
     tm = ufvs_ctx.get("tier_medians_active") or ufvs_ctx.get("tier_medians_ibw") or {}
-    hctx = hydro_ctx if hydro_ctx is not None else extract_live_stage2_context(poly)
+    is_v3_active = _is_stage2_v3_suite(bundles)
+    want_shadow = bool((include_v3_shadow or _os.environ.get("METWATCH_SHADOW_V3") == "1") and not is_v3_active)
+    hctx = hydro_ctx if hydro_ctx is not None else extract_live_stage2_context(poly, valid_utc=now_utc if explicit_ts else None)
+    if is_v3_active or want_shadow:
+        hctx = _enrich_hctx_for_v3(poly, hctx, allow_live_fetch=(not explicit_ts and qpf_override is None and hydro_ctx is None))
 
     def _med(k: str, fallback: float) -> float:
         entry = tm.get(k) or {}
@@ -4659,7 +4974,16 @@ def score_stage2_prod_ml(
         **{k: hctx[k] for k in hctx if k not in ("cpc_as_of", "etopo5_ok")},
     }
     df_row = _pd.DataFrame([row])
-    suite = predict_stage2_v2_suite(df_row, bundles)
+    suite = _predict_stage2_any_version_suite(df_row, bundles)
+    _v3_shadow_out = None
+    if want_shadow:
+        _sh_b = _load_stage2_v3_shadow_bundles()
+        if len(_sh_b) == 3:
+            try:
+                _sh_s = _predict_stage2_any_version_suite(df_row, _sh_b)
+                _v3_shadow_out = {k: round(100.0 * float(_sh_s[k][0]), 1) for k in ("any_ffw", "con_ffe", "ffe")}
+            except Exception:
+                _v3_shadow_out = None
     if compute_shap:
         try:
             _shap_info = _compute_stage2_shap_drivers(df_row, bundles, suite, row)
@@ -4681,7 +5005,7 @@ def score_stage2_prod_ml(
 
     return {
         "status": "READY",
-        "model_suite": "Stage 2 Prod v2.1 (2016-2026 Stacked 3-Tier)",
+        "model_suite": "Stage 2 Prod v3.0 (FLASH + HRRR + 0.1-deg NLCD Stacked 3-Tier)" if is_v3_active else "Stage 2 Prod v2.1 (2016-2026 Stacked 3-Tier)",
         "source": src_lbl,
         "domain": dom,
         "season": season,
@@ -4710,6 +5034,7 @@ def score_stage2_prod_ml(
         "con_ffe": tiers["con_ffe"],
         "ffe": tiers["ffe"],
         "shap_drivers": _shap_info,
+        **({"v3_shadow": _v3_shadow_out} if _v3_shadow_out is not None else {}),
     }
 
 _REPLAY_OOF_CACHE: Optional[Dict[str, Any]] = None
@@ -4724,9 +5049,9 @@ def _load_replay_oof_cache() -> Dict[str, Any]:
         try:
             _REPLAY_OOF_CACHE = json.loads(oof_path.read_text(encoding="utf-8"))
         except Exception:
-            _REPLAY_OOF_CACHE = {"records": {}, "thresholds_pct": {"any_ffw": 44.0, "con_ffe": 32.0, "ffe": 11.0}}
+            _REPLAY_OOF_CACHE = {"records": {}, "thresholds_pct": {"any_ffw": 37.0, "con_ffe": 37.0, "ffe": 14.0}}
     else:
-        _REPLAY_OOF_CACHE = {"records": {}, "thresholds_pct": {"any_ffw": 44.0, "con_ffe": 32.0, "ffe": 11.0}}
+        _REPLAY_OOF_CACHE = {"records": {}, "thresholds_pct": {"any_ffw": 37.0, "con_ffe": 37.0, "ffe": 14.0}}
     return _REPLAY_OOF_CACHE
 
 
@@ -4753,13 +5078,14 @@ def enrich_replay_geojson_with_stage2(gj: Dict[str, Any]) -> Dict[str, Any]:
         pr["ml_con_pct"] = rec["con_pct"]
         pr["ml_ffe_pct"] = rec["ffe_pct"]
         pr["ml_con_mode"] = rec.get("con_mode", "IBW_LOYO")
+        pr["ml_model_ver"] = rec.get("model_ver", "v3.0")
         pr["s2_area_km2"] = rec.get("area_km2")
         pr["s2_relief_m"] = rec.get("relief_m")
         pr["s2_ant_1d"] = rec.get("ant_1d")
         pr["s2_ant_7d"] = rec.get("ant_7d")
         pr["s2_ant_api"] = rec.get("ant_api")
         pr["s2_prior_mpd_24h"] = rec.get("prior_mpd_24h")
-    gj["stage2_ml_thresholds_pct"] = cache.get("thresholds_pct") or {"any_ffw": 44.0, "con_ffe": 32.0, "ffe": 11.0}
+    gj["stage2_ml_thresholds_pct"] = cache.get("thresholds_pct") or {"any_ffw": 37.0, "con_ffe": 37.0, "ffe": 14.0}
     return gj
 
 class MetWatchHandler(BaseHTTPRequestHandler):
