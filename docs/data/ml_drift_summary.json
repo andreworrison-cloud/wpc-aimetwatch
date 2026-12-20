@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-20T18:13:25Z",
+  "updated_utc": "2026-12-20T18:36:39Z",
   "tle_7d": {
     "status": "WATCH_BIAS",
     "n_candidates": 69,
@@ -109,7 +109,7 @@
     ]
   },
   "ai_ero": {
-    "archived_snapshots": 65,
+    "archived_snapshots": 70,
     "verified_days_total": 22,
     "by_lead_day": {
       "D1": {
