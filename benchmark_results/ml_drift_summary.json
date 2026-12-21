@@ -1,14 +1,14 @@
 {
-  "updated_utc": "2026-12-21T15:38:42Z",
+  "updated_utc": "2026-12-21T16:14:16Z",
   "tle_7d": {
     "status": "DRIFT_ALERT",
-    "n_candidates": 51,
+    "n_candidates": 49,
     "n_missed_ffw": 4,
-    "hit_rate_pct": 7.8,
-    "mean_pred_pct": 31.6,
-    "bias_pct": 23.7,
-    "brier_any": 0.1125,
-    "bss_vs_prod_climo": 0.748,
+    "hit_rate_pct": 6.1,
+    "mean_pred_pct": 31.1,
+    "bias_pct": 24.9,
+    "brier_any": 0.1087,
+    "bss_vs_prod_climo": 0.76,
     "reliability_bins": [
       {
         "bin": "0-25%",
@@ -18,9 +18,9 @@
       },
       {
         "bin": "25-50%",
-        "n": 17,
-        "pred_pct": 34.1,
-        "obs_pct": 11.8
+        "n": 15,
+        "pred_pct": 32.7,
+        "obs_pct": 6.7
       },
       {
         "bin": "50-75%",
