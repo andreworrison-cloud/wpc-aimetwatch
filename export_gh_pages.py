@@ -52,6 +52,7 @@ def export_live_snapshot() -> None:
         "ero_days": prev.get("ero_days", {str(d): {"type": "FeatureCollection", "features": []} for d in range(1, 6)}),
         "mpd_active": prev.get("mpd_active", {"type": "FeatureCollection", "features": []}),
         "hydro_alerts": prev.get("hydro_alerts", {"type": "FeatureCollection", "features": []}),
+        "lightningcast": prev.get("lightningcast", {"ok": False, "valid_utc": "", "feature_count": 0, "geojson": {"type": "FeatureCollection", "features": []}}),
     }
 
     sess = requests.Session()
@@ -142,11 +143,29 @@ def export_live_snapshot() -> None:
     except Exception as exc:
         print(f"  [WARN] NWS hydro alerts fetch skipped: {exc}")
 
+
+    # 4. ABI Parallax-Aligned GOES-West / GOES-East LightningCast v2 Mosaic (15-min live refresh)
+    try:
+        import lightningcast_mosaic as _lcm
+        r_lc = _lcm.fetch_lightningcast_v2(None)
+        if r_lc.get("ok"):
+            out["lightningcast"] = {
+                "ok": True,
+                "valid_utc": r_lc.get("valid_utc") or next(iter((r_lc.get("timestamps") or {}).values()), ""),
+                "seam_lon": r_lc.get("seam_lon"),
+                "feature_count": int(r_lc.get("feature_count", 0)),
+                "geojson": r_lc.get("geojson") or {"type": "FeatureCollection", "features": []},
+            }
+    except Exception as exc:
+        print(f"  [WARN] LightningCast live snapshot skipped: {exc}")
+
     p_live.write_text(json.dumps(out), encoding="utf-8")
     n_ero = sum(len((v or {}).get("features", [])) for v in (out.get("ero_days") or {}).values())
     n_mpd = len((out.get("mpd_active") or {}).get("features", []))
     n_alt = len((out.get("hydro_alerts") or {}).get("features", []))
-    print(f"  [OK] live_layers_snapshot.json ({p_live.stat().st_size / 1024:.1f} KB | ERO={n_ero} MPD={n_mpd} Alerts={n_alt})")
+    n_lc = len(((out.get("lightningcast") or {}).get("geojson") or {}).get("features", []))
+    lc_ts = (out.get("lightningcast") or {}).get("valid_utc") or "NA"
+    print(f"  [OK] live_layers_snapshot.json ({p_live.stat().st_size / 1024:.1f} KB | ERO={n_ero} MPD={n_mpd} Alerts={n_alt} LC={n_lc}@{lc_ts})")
 
 
 def export_all(max_bench_mb: float = 18.0, skip_replay: bool = False) -> None:
@@ -161,7 +180,7 @@ def export_all(max_bench_mb: float = 18.0, skip_replay: bool = False) -> None:
     # Inject BOTH static flags right after <head> so they execute before every script
     flag_tag = "<script>window.__STATIC_MODE__ = true; window.__IS_STATIC_MODE__ = true;</script>"
     html = re.sub(r"<script>\s*window\.__STATIC_MODE__\s*=\s*true;\s*</script>\s*", "", html)
-    if "window.__IS_STATIC_MODE__ = true" not in html:
+    if flag_tag not in html:
         html = re.sub(r"(<head[^>]*>)", r"\1\n" + flag_tag, html, count=1, flags=re.I)
     (DOCS_DIR / "index.html").write_text(html, encoding="utf-8")
     print(f"  [OK] docs/index.html ({len(html) / 1024:.1f} KB)")
@@ -171,7 +190,8 @@ def export_all(max_bench_mb: float = 18.0, skip_replay: bool = False) -> None:
         shutil.copy2(ero_src, DATA_DIR / "ai_ero_latest.json")
         print(f"  [OK] ai_ero_latest.json ({ero_src.stat().st_size / 1024:.1f} KB)")
 
-    tle_payload = mw._load_tle_from_disk()
+    tle_tracked = BENCH_DIR / "tle_recommender_latest.json"
+    tle_payload = json.loads(tle_tracked.read_text(encoding="utf-8")) if tle_tracked.exists() else mw._load_tle_from_disk()
     if tle_payload:
         p_tle = DATA_DIR / "tle_latest.json"
         p_tle.write_text(json.dumps(tle_payload), encoding="utf-8")

@@ -24,6 +24,7 @@ benchmark_results/*
 !benchmark_results/ai_ero_latest.json
 !benchmark_results/tle_recommender_latest.json
 !benchmark_results/tle_verification_summary.json
+!benchmark_results/tle_recommender_history.jsonl
 !benchmark_results/conus_ari5_slope_0p25.npz
 !benchmark_results/ml_ledger_tle.jsonl
 !benchmark_results/ml_ledger_ai_ero.jsonl

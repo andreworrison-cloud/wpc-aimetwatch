@@ -3257,8 +3257,23 @@ let _lcLivePayload = null;
 let _lcLiveTimerStarted = false;
 
 async function refreshLiveLightningCast() {
-  if (window.__IS_STATIC_MODE__ || window.__STATIC_MODE__ || (typeof IS_STATIC_DEMO !== "undefined" && IS_STATIC_DEMO)) return;
+  const isStatic = Boolean(
+    window.__IS_STATIC_MODE__ ||
+    window.__STATIC_MODE__ ||
+    (typeof IS_STATIC_DEMO !== "undefined" && IS_STATIC_DEMO)
+  );
   try {
+    if (isStatic) {
+      const resp = await fetch(`./data/live_layers_snapshot.json?t=${Date.now()}`, { cache: "no-store" });
+      if (!resp.ok) return;
+      const snap = await resp.json();
+      const lc = snap && snap.lightningcast;
+      if (lc && lc.ok && lc.geojson) {
+        _lcLivePayload = lc;
+        if (typeof renderTleOnMap === "function") renderTleOnMap();
+      }
+      return;
+    }
     const resp = await fetch("/api/lightningcast", { cache: "no-store" });
     if (!resp.ok) return;
     const d = await resp.json();
@@ -3304,27 +3319,45 @@ function _formatLcUtcShort(ts) {
   return m2 ? `${m2[1]}:${m2[2]}Z` : "";
 }
 
+function _lcTsDigits(ts) {
+  const d = String(ts || "").replace(/[^0-9]/g, "");
+  return d.length >= 10 ? d.slice(0, 14) : "";
+}
+
 function _renderLightningCastOnMap(isLiveVis) {
   if (!_ensureTleGroups()) return;
-  if (!_lcLiveTimerStarted && !(window.__IS_STATIC_MODE__ || window.__STATIC_MODE__ || (typeof IS_STATIC_DEMO !== "undefined" && IS_STATIC_DEMO))) {
+  if (!_lcLiveTimerStarted) {
     _lcLiveTimerStarted = true;
     refreshLiveLightningCast();
     setInterval(refreshLiveLightningCast, 120000);
   }
   tleLcGroup.clearLayers();
   const lcSpan = document.getElementById("lcMetaSpan");
-  const useLive = !!(_lcLivePayload && _lcLivePayload.ok && _lcLivePayload.geojson);
+  const isStatic = Boolean(
+    window.__IS_STATIC_MODE__ ||
+    window.__STATIC_MODE__ ||
+    (typeof IS_STATIC_DEMO !== "undefined" && IS_STATIC_DEMO)
+  );
+  const tleRawTs = tlePayload?.feeds?.lightningcast_utc || tlePayload?.lightningcast_geojson?.features?.[0]?.properties?.VALID_UTC || "";
+  const liveRawTs = (_lcLivePayload && _lcLivePayload.ok && _lcLivePayload.geojson) ? String(_lcLivePayload.valid_utc || "") : "";
+  const liveNum = _lcTsDigits(liveRawTs);
+  const tleNum = _lcTsDigits(tleRawTs);
+  const useLive = Boolean(_lcLivePayload && _lcLivePayload.ok && _lcLivePayload.geojson && (!tleNum || !liveNum || liveNum >= tleNum));
   const lcGj = useLive ? _lcLivePayload.geojson : tlePayload?.lightningcast_geojson;
   const rawFeats = lcGj?.features || [];
   const feats = [...rawFeats].sort((a, b) => Number(a?.properties?.PROBABILITY || 0) - Number(b?.properties?.PROBABILITY || 0));
-  const rawTs = useLive ? _lcLivePayload.valid_utc : (tlePayload?.feeds?.lightningcast_utc || feats[0]?.properties?.VALID_UTC || "");
+  const rawTs = useLive ? _lcLivePayload.valid_utc : tleRawTs;
   const shortTs = _formatLcUtcShort(rawTs);
   if (lcSpan) {
     const ok = useLive || !!tlePayload?.feeds?.lightningcast_ok;
     lcSpan.textContent = ok ? `${shortTs ? shortTs + " | " : ""}${feats.length} contours` : "NA";
-    lcSpan.title = rawTs ? `LightningCast v2 valid ${rawTs} UTC (${useLive ? "live 2-min sync" : "hourly snapshot"})` : "";
+    const srcLbl = useLive ? (isStatic ? "15-min live snapshot" : "live 2-min sync") : "hourly TLE snapshot";
+    lcSpan.title = rawTs ? `LightningCast v2 valid ${rawTs} UTC (${srcLbl})` : "";
   }
   const chkLc = document.getElementById("chk-lcOverlay");
+  const lcLegBox = document.getElementById("lcTierLegendBox");
+  if (lcLegBox) lcLegBox.style.display = (!chkLc || chkLc.checked) ? "block" : "none";
+  if (typeof updateLegend === "function") updateLegend();
   if (!isLiveVis || !feats.length || (chkLc && !chkLc.checked)) {
     if (map.hasLayer(tleLcGroup)) map.removeLayer(tleLcGroup);
     return;
@@ -3622,6 +3655,13 @@ syncScarsVisibility();
   if (!box || !pill || typeof MutationObserver === "undefined") return;
   const syncPill = () => {
     const t = (box.textContent || "").toUpperCase();
+    if (window.__IS_STATIC_MODE__ || window.__STATIC_MODE__ || t.includes("LOCAL SERVER ONLY")) {
+      pill.textContent = "LOCAL SERVER ONLY";
+      pill.style.background = "rgba(240,196,108,0.14)";
+      pill.style.color = "#f0c46c";
+      pill.style.border = "1px solid rgba(240,196,108,0.45)";
+      return;
+    }
     if (t.includes("READY") || t.includes("LIVE") || t.includes("AVAILABLE") || t.includes("ACTIVE") || t.includes("EXCEEDS") || t.includes("CALIBRATOR ACTIVE")) {
       pill.textContent = window.__WN3_PILL_LABEL__ || "LIVE";
       pill.style.background = "#1b5e20";
@@ -3928,6 +3968,19 @@ async function copyMpdDraft() {
 
   function _markStaticUI() {
     window.__IS_STATIC_MODE__ = true;
+    const wn3Pill = document.getElementById("wn3StatusPill");
+    if (wn3Pill) {
+      wn3Pill.textContent = "LOCAL SERVER ONLY";
+      wn3Pill.style.background = "rgba(240,196,108,0.14)";
+      wn3Pill.style.color = "#f0c46c";
+      wn3Pill.style.border = "1px solid rgba(240,196,108,0.45)";
+    }
+    const wn3Box = document.getElementById("wn3Box");
+    if (wn3Box) {
+      wn3Box.innerHTML = `<span style="color:#f0c46c;font-weight:600;">Local Server Only:</span> WeatherNext 3 QPF &amp; Stage 2 calibrator require local <code>metwatch_web.py</code> with Google OAuth credentials.`;
+    }
+    const wn3Btn = document.getElementById("wn3RecheckBtn");
+    if (wn3Btn) wn3Btn.style.display = "none";
     const pill = document.getElementById("runtimeModePill");
     if (pill) {
       pill.textContent = "GH PAGES SNAPSHOT";

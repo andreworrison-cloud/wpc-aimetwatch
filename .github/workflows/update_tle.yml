@@ -55,7 +55,7 @@ jobs:
         run: |
           git config user.name "wpc-aimetwatch-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add docs/index.html docs/data/tle_latest.json docs/data/tle_verification_summary.json docs/data/live_layers_snapshot.json benchmark_results/tle_recommender_latest.json benchmark_results/tle_verification_summary.json benchmark_results/ml_ledger_tle.jsonl benchmark_results/ml_drift_summary.json docs/data/ml_drift_summary.json || true
+          git add docs/index.html docs/data/tle_latest.json docs/data/tle_verification_summary.json docs/data/live_layers_snapshot.json benchmark_results/tle_recommender_latest.json benchmark_results/tle_verification_summary.json benchmark_results/tle_recommender_history.jsonl benchmark_results/ml_ledger_tle.jsonl benchmark_results/ml_drift_summary.json docs/data/ml_drift_summary.json || true
           if git diff --cached --quiet; then
             echo "No TLE changes to commit."
           else
