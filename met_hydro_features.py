@@ -624,6 +624,7 @@ def fetch_lightningcast_v2(target_utc: Optional[datetime] = None) -> Dict[str, A
     sess = _get_session()
     prods = ("PLTG-abi-mrms-GOESEastRadC", "PLTG-abi-mrms-GOESWestRadC")
     raw_by_prod: Dict[str, List[Dict[str, Any]]] = {}
+    ok_by_prod: Dict[str, bool] = {}
     timestamps: Dict[str, str] = {}
 
     def _pull(prod: str):
@@ -632,19 +633,21 @@ def fetch_lightningcast_v2(target_utc: Optional[datetime] = None) -> Dict[str, A
             params["time"] = target_utc.strftime("%Y-%m-%d %H:%M:%S")
         r = sess.get(REALEARTH_SHAPES_URL, params=params, timeout=15)
         if r.status_code != 200:
-            return prod, []
+            return prod, False, []
         gj = r.json()
-        return prod, gj.get("features") or []
+        return prod, True, gj.get("features") or []
 
     with ThreadPoolExecutor(max_workers=2) as ex:
-        for prod, feats in ex.map(_pull, prods):
+        for prod, ok_http, feats in ex.map(_pull, prods):
+            ok_by_prod[prod] = ok_http
             raw_by_prod[prod] = feats
             if feats:
                 p0 = feats[0].get("properties") or {}
                 timestamps[prod] = f"{p0.get('RE_PRODUCT_DATE', '')} {p0.get('RE_PRODUCT_TIME', '')}".strip()
 
-    has_east = bool(raw_by_prod.get("PLTG-abi-mrms-GOESEastRadC"))
-    has_west = bool(raw_by_prod.get("PLTG-abi-mrms-GOESWestRadC"))
+    has_east = bool(ok_by_prod.get("PLTG-abi-mrms-GOESEastRadC"))
+    has_west = bool(ok_by_prod.get("PLTG-abi-mrms-GOESWestRadC"))
+    # Always clip at -106W when both feeds respond HTTP 200 (even if one sector is storm-free)
     clip_east = _sbox(-106.0, 15.0, -50.0, 60.0) if (has_east and has_west) else None
     clip_west = _sbox(-145.0, 15.0, -106.0, 60.0) if (has_east and has_west) else None
 

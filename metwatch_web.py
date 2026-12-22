@@ -3131,7 +3131,7 @@ if (document.readyState === "loading") {
 }
 
 // =========================================================================
-// HOURLY 12-MEMBER TLE MPD RECOMMENDER (6-HRRR + 6-RRFS) & REPLAY BADGE
+// HOURLY 12-MEMBER TLE MPD RECOMMENDER (6-HRRR + 6-RRFS${_tleWn3HdrSuffix()}) & REPLAY BADGE
 // =========================================================================
 var tlePayload = null;
 var tleActiveWin = "ACT_NOW_0_6H";
@@ -3190,30 +3190,85 @@ function _tleCandColor(tier) {
   return "#4fc3f7";
 }
 
+let _lcLivePayload = null;
+let _lcLiveTimerStarted = false;
+
+async function refreshLiveLightningCast() {
+  if (typeof IS_STATIC_DEMO !== "undefined" && IS_STATIC_DEMO) return;
+  try {
+    const resp = await fetch("/api/lightningcast", { cache: "no-store" });
+    if (!resp.ok) return;
+    const d = await resp.json();
+    if (d && d.ok && d.geojson) {
+      _lcLivePayload = d;
+      if (typeof renderTleOnMap === "function") renderTleOnMap();
+    }
+  } catch (e) {}
+}
+
+function _tleWn3HdrSuffix() {
+  try {
+    const p = (typeof tlePayload !== "undefined" && tlePayload) ? tlePayload : {};
+    const f = p.feeds || {};
+    const wKey = (typeof tleActiveWin !== "undefined" && tleActiveWin) ? tleActiveWin : "0_6";
+    const w = (p.windows || {})[wKey] || (p.windows || {})["0_6"] || {};
+    const nh = Number(w.n_hrrr ?? p.n_hrrr ?? f.n_hrrr ?? f.hrrr_members ?? 6);
+    const nr = Number(w.n_rrfs ?? p.n_rrfs ?? f.n_rrfs ?? f.rrfs_members ?? 6);
+    const explicitWn3 = w.n_wn3 ?? p.n_wn3 ?? f.n_wn3 ?? f.wn3_members;
+    if (explicitWn3 != null && Number(explicitWn3) > 0) return ` + ${Number(explicitWn3)} WN3`;
+    const nm = Number(w.n_members ?? p.n_members ?? 0);
+    if (nm > nh + nr) return ` + ${nm - nh - nr} WN3`;
+  } catch (e) {}
+  return "";
+}
+
+function _formatLcUtcShort(ts) {
+  const s = String(ts || "").trim();
+  const m = s.match(/([0-9]{2}):([0-9]{2})(?::[0-9]{2})?$/);
+  if (m) return `${m[1]}:${m[2]}Z`;
+  const m2 = s.match(/([0-9]{2})([0-9]{2})[0-9]{2}$/);
+  return m2 ? `${m2[1]}:${m2[2]}Z` : "";
+}
+
 function _renderLightningCastOnMap(isLiveVis) {
   if (!_ensureTleGroups()) return;
+  if (!_lcLiveTimerStarted && !(typeof IS_STATIC_DEMO !== "undefined" && IS_STATIC_DEMO)) {
+    _lcLiveTimerStarted = true;
+    refreshLiveLightningCast();
+    setInterval(refreshLiveLightningCast, 120000);
+  }
   tleLcGroup.clearLayers();
   const lcSpan = document.getElementById("lcMetaSpan");
-  const lcGj = tlePayload?.lightningcast_geojson;
-  const feats = lcGj?.features || [];
+  const useLive = !!(_lcLivePayload && _lcLivePayload.ok && _lcLivePayload.geojson);
+  const lcGj = useLive ? _lcLivePayload.geojson : tlePayload?.lightningcast_geojson;
+  const rawFeats = lcGj?.features || [];
+  const feats = [...rawFeats].sort((a, b) => Number(a?.properties?.PROBABILITY || 0) - Number(b?.properties?.PROBABILITY || 0));
+  const rawTs = useLive ? _lcLivePayload.valid_utc : (tlePayload?.feeds?.lightningcast_utc || feats[0]?.properties?.VALID_UTC || "");
+  const shortTs = _formatLcUtcShort(rawTs);
   if (lcSpan) {
-    const fMeta = tlePayload?.feeds || {};
-    lcSpan.textContent = fMeta.lightningcast_ok ? `${feats.length} contours` : "NA";
+    const ok = useLive || !!tlePayload?.feeds?.lightningcast_ok;
+    lcSpan.textContent = ok ? `${shortTs ? shortTs + " | " : ""}${feats.length} contours` : "NA";
+    lcSpan.title = rawTs ? `LightningCast v2 valid ${rawTs} UTC (${useLive ? "live 2-min sync" : "hourly snapshot"})` : "";
   }
   const chkLc = document.getElementById("chk-lcOverlay");
   if (!isLiveVis || !feats.length || (chkLc && !chkLc.checked)) {
     if (map.hasLayer(tleLcGroup)) map.removeLayer(tleLcGroup);
     return;
   }
-  const lcLayer = L.geoJSON(lcGj, {
+  const sortedGj = { type: "FeatureCollection", features: feats };
+  const lcLayer = L.geoJSON(sortedGj, {
     style: feat => {
       const p = Number(feat?.properties?.PROBABILITY || 0);
-      const col = p >= 50 ? "#ff2e63" : (p >= 25 ? "#ff9800" : "#ffd54f");
-      return { color: col, weight: p >= 50 ? 2.0 : 1.3, fillColor: col, fillOpacity: p >= 50 ? 0.16 : 0.08, dashArray: p >= 25 ? null : "3 3" };
+      if (p >= 90) return { color: "#e040fb", weight: 2.5, opacity: 0.98, fill: false };
+      if (p >= 70) return { color: "#ff1744", weight: 2.2, opacity: 0.95, fill: false };
+      if (p >= 50) return { color: "#ff6d00", weight: 1.8, opacity: 0.92, fill: false };
+      if (p >= 30) return { color: "#ffca28", weight: 1.4, opacity: 0.85, fill: false };
+      return { color: "#fff176", weight: 1.1, opacity: 0.72, dashArray: "4 3", fill: false };
     },
     onEachFeature: (feat, lyr) => {
       const p = Number(feat?.properties?.PROBABILITY || 0);
-      lyr.bindTooltip(`LightningCast v2: ${p}% (60-min CI)`, { sticky: true });
+      const tStr = shortTs ? ` @ ${shortTs}` : "";
+      lyr.bindTooltip(`LightningCast v2: ${p}% (60-min CI${tStr})`, { sticky: true });
     }
   });
   lcLayer.addTo(tleLcGroup);
@@ -3328,7 +3383,7 @@ function renderTleRecommenderUI() {
   const nR = win ? win.n_rrfs : (feeds.rrfs_cycles || []).length;
   const baseZ = (tlePayload.base_hour_utc || "").replace("T", " ");
   metaEl.innerHTML =
-    `Base <b>${baseZ}</b> &middot; <b>${nH} HRRR + ${nR} RRFS</b> &middot; FFG <b>${(feeds.wpc_ffg || "NA").replace("5kmffg_","").replace(".grb2","")}Z</b> &middot; MRMS <b>${(feeds.mrms_3h_utc || "NA").slice(-5)}</b> &middot; Soil <b>${(feeds.hrrr_soil_utc || "NA").slice(-3)}</b>`;
+    `Base <b>${baseZ}</b> &middot; <b>${nH} HRRR + ${nR} RRFS" + _tleWn3HdrSuffix() + "</b> &middot; FFG <b>${(feeds.wpc_ffg || "NA").replace("5kmffg_","").replace(".grb2","")}Z</b> &middot; MRMS <b>${(feeds.mrms_3h_utc || "NA").slice(-5)}</b> &middot; Soil <b>${(feeds.hrrr_soil_utc || "NA").slice(-3)}</b>`;
 
   if (!win) {
     qEl.innerHTML = "No window data available.";
@@ -5461,6 +5516,36 @@ class MetWatchHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        if self.path.split("?", 1)[0] == "/api/lightningcast":
+            import json as _json_lc, time as _time_lc
+            now_ts = _time_lc.time()
+            if not hasattr(self.__class__, "_lc_live_cache"):
+                self.__class__._lc_live_cache = {"ts": 0.0, "data": None}
+            lc_c = self.__class__._lc_live_cache
+            if lc_c["data"] is not None and (now_ts - lc_c["ts"] < 60.0):
+                out_lc = lc_c["data"]
+            else:
+                try:
+                    import met_hydro_features as _mhf_lc
+                    r_lc = _mhf_lc.fetch_lightningcast_v2(None)
+                    out_lc = {
+                        "ok": bool(r_lc.get("ok")),
+                        "valid_utc": r_lc.get("valid_utc") or next(iter((r_lc.get("timestamps") or {}).values()), ""),
+                        "seam_lon": r_lc.get("seam_lon"),
+                        "feature_count": int(r_lc.get("feature_count", 0)),
+                        "geojson": r_lc.get("geojson") or {"type": "FeatureCollection", "features": []},
+                    }
+                    lc_c.update({"ts": now_ts, "data": out_lc})
+                except Exception as exc:
+                    out_lc = {"ok": False, "error": str(exc)[:140], "geojson": {"type": "FeatureCollection", "features": []}}
+            body = _json_lc.dumps(out_lc).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+            return
         if self.path.split("?", 1)[0] == "/api/ml_drift":
             base_dir = Path(__file__).resolve().parent
             for cand in (base_dir / "benchmark_results" / "ml_drift_summary.json", base_dir / "docs" / "data" / "ml_drift_summary.json"):
