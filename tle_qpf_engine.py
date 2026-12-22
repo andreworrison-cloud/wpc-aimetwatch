@@ -58,8 +58,13 @@ ROOT = Path(__file__).resolve().parent
 BENCHMARK_DIR = ROOT / "benchmark_results"
 CACHE_DIR = BENCHMARK_DIR / "tle_slice_cache"
 LUT_PATH = BENCHMARK_DIR / "tle_grid_luts_v1.npz"
-OUT_JSON_PATH = BENCHMARK_DIR / "tle_recommender_latest.json"
-HIST_JSONL_PATH = BENCHMARK_DIR / "tle_recommender_history.jsonl"
+import os as _os_tle
+_IS_CI_ENV = _os_tle.environ.get("GITHUB_ACTIONS", "").lower() == "true" or _os_tle.environ.get("METWATCH_WRITE_TRACKED", "") == "1"
+LOCAL_STATE_DIR = BENCHMARK_DIR.parent / "grib_cache" / "local_state"
+if not _IS_CI_ENV:
+    LOCAL_STATE_DIR.mkdir(parents=True, exist_ok=True)
+OUT_JSON_PATH = (BENCHMARK_DIR / "tle_recommender_latest.json") if _IS_CI_ENV else (LOCAL_STATE_DIR / "tle_recommender_latest.json")
+HIST_JSONL_PATH = (BENCHMARK_DIR / "tle_recommender_history.jsonl") if _IS_CI_ENV else (LOCAL_STATE_DIR / "tle_recommender_history.jsonl")
 SOIL_LUT_PATH = BENCHMARK_DIR / "tle_hrrr_soil_lut_v1.npz"
 NLCD_URBAN_PATH = BENCHMARK_DIR / "tle_nlcd_urban_0p1_v1.npy"
 
@@ -1889,6 +1894,7 @@ def run_tle_recommender(
             "lightningcast_count": int(lc_res.get("feature_count", 0)),
             "wn3_active": bool(wn3_tle.get("active")),
             "wn3_init_utc": wn3_tle.get("init_utc", "Unavailable"),
+            "wn3_lag_h": wn3_tle.get("lag_h"),
         },
         "lightningcast_geojson": lc_res.get("geojson") if lc_res.get("ok") else {"type": "FeatureCollection", "features": []},
         "windows": {
@@ -1919,11 +1925,12 @@ def run_tle_recommender(
                     f"MRMS3h={qs['mrms_3hr_max_in']}\" | {c['mpd_status']}"
                 )
     if not is_historical:
-        try:
-            import verify_tle_history as _auto_vth
-            _auto_vth.verify_all(verbose=False)
-        except Exception:
-            pass
+        if _IS_CI_ENV:
+            try:
+                import verify_tle_history as _auto_vth
+                _auto_vth.verify_all(verbose=False)
+            except Exception:
+                pass
     return payload
 
 

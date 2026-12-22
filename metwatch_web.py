@@ -724,14 +724,41 @@ _TLE_STATE: Dict[str, Any] = {
 }
 
 
-def _load_tle_from_disk() -> Optional[Dict[str, Any]]:
-    fp = BENCHMARK_DIR / "tle_recommender_latest.json"
-    if not fp.exists():
-        return None
+import os as _os_web
+
+LOCAL_STATE_DIR = Path(__file__).resolve().parent / "grib_cache" / "local_state"
+_IS_CI_WEB = _os_web.environ.get("GITHUB_ACTIONS", "").lower() == "true"
+
+
+def _local_wn3_ready() -> bool:
     try:
-        return json.loads(fp.read_text(encoding="utf-8"))
+        import wn3_engine as _w3e
+        return bool(_w3e.wn3_available())
     except Exception:
+        return False
+
+
+def _load_tle_from_disk() -> Optional[Dict[str, Any]]:
+    cands: List[Dict[str, Any]] = []
+    for fp in (LOCAL_STATE_DIR / "tle_recommender_latest.json", BENCHMARK_DIR / "tle_recommender_latest.json"):
+        if fp.exists():
+            try:
+                d = json.loads(fp.read_text(encoding="utf-8"))
+                if isinstance(d, dict) and d.get("windows"):
+                    cands.append(d)
+            except Exception:
+                pass
+    if not cands:
         return None
+    cands.sort(
+        key=lambda d: (
+            str(d.get("base_hour_utc") or ""),
+            1 if (d.get("feeds") or {}).get("wn3_active") else 0,
+            str(d.get("generated_utc") or ""),
+        ),
+        reverse=True,
+    )
+    return cands[0]
 
 
 def _run_tle_refresh_worker(reason: str = "manual") -> None:
@@ -744,7 +771,8 @@ def _run_tle_refresh_worker(reason: str = "manual") -> None:
         _TLE_STATE["last_error"] = None
     try:
         import tle_qpf_engine as tqe
-        print(f"[TLE] Starting 12-member HRRR+RRFS scan ({reason})...")
+        suite_lbl = "15-member HRRR+RRFS+WN3" if _local_wn3_ready() else "12-member HRRR+RRFS"
+        print(f"[TLE] Starting {suite_lbl} scan ({reason})...")
         payload = tqe.run_tle_recommender(verbose=True, mw_mod=sys.modules[__name__])
         with _TLE_LOCK:
             _TLE_STATE["data"] = payload
@@ -762,9 +790,18 @@ def _run_tle_refresh_worker(reason: str = "manual") -> None:
 def get_tle_recommender_state(trigger_refresh: bool = False) -> Dict[str, Any]:
     import time as _time
     with _TLE_LOCK:
-        if _TLE_STATE["data"] is None:
-            disk = _load_tle_from_disk()
-            if disk is not None:
+        disk = _load_tle_from_disk()
+        if disk is not None:
+            cur = _TLE_STATE["data"]
+            if cur is None or (
+                str(disk.get("base_hour_utc") or ""),
+                1 if (disk.get("feeds") or {}).get("wn3_active") else 0,
+                str(disk.get("generated_utc") or ""),
+            ) > (
+                str(cur.get("base_hour_utc") or ""),
+                1 if (cur.get("feeds") or {}).get("wn3_active") else 0,
+                str(cur.get("generated_utc") or ""),
+            ):
                 _TLE_STATE["data"] = disk
                 _TLE_STATE["last_loaded_ts"] = _time.time()
         running = _TLE_STATE["running"]
@@ -786,11 +823,12 @@ def get_tle_recommender_state(trigger_refresh: bool = False) -> Dict[str, Any]:
 
 
 def start_tle_hourly_scheduler() -> None:
-    """Loads cached TLE JSON immediately and schedules automatic 60-min refreshes."""
+    """Loads cached TLE JSON immediately, auto-upgrades 12m CI snapshots to 15m WN3 locally, and refreshes hourly."""
     import time as _time
     from datetime import timezone as _tz
     disk = _load_tle_from_disk()
     stale = True
+    needs_wn3_upgrade = False
     if disk is not None:
         with _TLE_LOCK:
             _TLE_STATE["data"] = disk
@@ -798,14 +836,18 @@ def start_tle_hourly_scheduler() -> None:
         try:
             gen_dt = datetime.strptime(disk["generated_utc"], "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=_tz.utc)
             age_min = (datetime.now(_tz.utc) - gen_dt).total_seconds() / 60.0
-            stale = age_min >= 55.0
-            print(f"[TLE] Loaded cached recommender scan ({age_min:.1f} min old; stale={stale}).")
+            now_bh = datetime.now(_tz.utc).replace(minute=0, second=0, microsecond=0).strftime("%Y-%m-%dT%H:00Z")
+            stale = (age_min >= 55.0) or (str(disk.get("base_hour_utc") or "") != now_bh and datetime.now(_tz.utc).minute >= 5)
+            has_wn3 = bool((disk.get("feeds") or {}).get("wn3_active"))
+            needs_wn3_upgrade = (not has_wn3) and _local_wn3_ready()
+            print(f"[TLE] Loaded cached scan ({age_min:.1f} min old; wn3={has_wn3}; stale={stale}; upgrade_wn3={needs_wn3_upgrade}).")
         except Exception:
             stale = True
 
     def _loop():
-        if stale:
-            _run_tle_refresh_worker("startup_stale")
+        if stale or needs_wn3_upgrade:
+            why = "startup_wn3_upgrade" if (needs_wn3_upgrade and not stale) else "startup_stale"
+            _run_tle_refresh_worker(why)
         while True:
             _time.sleep(3600)
             _run_tle_refresh_worker("hourly_auto")
@@ -1266,6 +1308,19 @@ details.adv-drawer > summary::-webkit-details-marker { display:none; }
           </label>
           <span id="lcMetaSpan" style="color:#ffd54f;font-weight:700;">--</span>
         </div>
+        <div id="lcTierLegendBox" style="margin:3px 0 5px 0;padding:4px 6px;background:#071019;border:1px solid rgba(255,202,40,0.18);border-radius:4px;font-size:9.6px;color:#b8d4ea;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px;">
+            <span><b style="color:#ffe082;">LightningCast v2 (60-min CI):</b></span>
+            <span style="color:#7fa6c4;font-size:9px;">ABI Parallax-Aligned</span>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <span><span style="display:inline-block;width:12px;border-top:1.6px dashed #fff176;vertical-align:3px;margin-right:3px;"></span>10%</span>
+            <span><span style="display:inline-block;width:12px;border-top:2px solid #ffca28;vertical-align:3px;margin-right:3px;"></span>30%</span>
+            <span><span style="display:inline-block;width:12px;border-top:2.2px solid #ff6d00;vertical-align:3px;margin-right:3px;"></span>50%</span>
+            <span><span style="display:inline-block;width:12px;border-top:2.5px solid #ff1744;vertical-align:3px;margin-right:3px;"></span>70%</span>
+            <span><span style="display:inline-block;width:12px;border-top:2.8px solid #e040fb;vertical-align:3px;margin-right:3px;"></span>90%</span>
+          </div>
+        </div>
         <div style="margin:5px 0 4px 0;padding:5px 6px;background:#071019;border:1px solid rgba(255,255,255,0.08);border-radius:4px;font-size:9.8px;color:#9fb8ca;">
           <div style="margin-bottom:3px;"><b style="color:#d4ecff;">Map Shading:</b> % of TLE members &ge;75% FFG (&ge;0.5&quot;) or heavy rain (3h&ge;1.5&quot; / 6h&ge;2.25&quot;)</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
@@ -1310,7 +1365,7 @@ details.adv-drawer > summary::-webkit-details-marker { display:none; }
           </summary>
           <div id="wn3Box" style="font-size:11.5px;margin-top:7px;">Click <b>Evaluate</b> to check WeatherNext 3.</div>
           <div class="row" style="margin-top:6px;">
-            <button class="sec" onclick="evaluateCurrent(true)">Re-check WN3 Allowlist</button>
+            <button class="sec" onclick="evaluateCurrent(true)" id="wn3RecheckBtn">Refresh WN3 QPF</button>
           </div>
         </details>
       </div>
@@ -2015,6 +2070,8 @@ function toggleKeyEroControl(chkId, on) {
 function updateLegend() {
   if (!legendDiv) return;
   if (activeTab === "replay") {
+    const lcChkEl = document.getElementById('chk-lcOverlay');
+    const lcOn = lcChkEl ? lcChkEl.checked : true;
     legendDiv.innerHTML = `
       <div style="font-weight:700;color:#7fd7ff;margin-bottom:4px;">Case-Study Replay Key</div>
       <div><span class="sw" style="background:#ff00ff;"></span>Catastrophic FFW (FFE)</div>
@@ -2130,6 +2187,7 @@ function updateLegend() {
     legendDiv.innerHTML = `
       <div style="font-weight:700;color:#7fd7ff;margin-bottom:4px;">WPC Operational Key (Click to Toggle)</div>
       <label class="leg-row ${tleOn ? '' : 'off'}"><input type="checkbox" ${tleOn ? 'checked' : ''} onchange="toggleKeyTle(this.checked)"><span class="sw" style="background:transparent;border:2px dashed #ff2299;"></span>TLE Candidate MPD</label>
+      <label class="leg-row ${lcOn ? '' : 'off'}"><input type="checkbox" ${lcOn ? 'checked' : ''} onchange="toggleKeyLc(this.checked)"><span class="sw" style="background:transparent;border:2px solid #ff6d00;"></span>LightningCast v2 (10&ndash;90%)</label>
       ${mkRow('candidateMpd', '<span class="sw" style="background:transparent;border:2px dashed #00e5ff;"></span>', 'Evaluator MPD Box')}
       ${mkRow('activeMpd', '<span class="sw" style="background:transparent;border:2px dashed #C77DFF;"></span>', 'Active MPDs (Likely / Poss)')}
       ${mkRow('warnings', '<span class="sw" style="background:#ff2222;"></span>', 'FFW / Flood Alerts')}
@@ -2665,7 +2723,9 @@ async function runEvaluate(payload, forceWn3) {
     renderMlCard(d.stage2_ml || d.stage1_ml, d.active_ffw, d.active_mpd);
 
     const wn = d.weathernext3, wnBox = document.getElementById("wn3Box");
+    const wnDet = document.getElementById("wn3Details");
     if (wn.status === "ACTIVE") {
+      if (wnDet) wnDet.open = true;
       const exc = (f.ffg_3hr_min_in != null && wn.max_3hr_p90_in != null) ? (wn.max_3hr_p90_in - f.ffg_3hr_min_in).toFixed(2) : null;
       const badge = exc !== null && parseFloat(exc) >= 0
         ? `<span class="badge b-alert">EXCEEDS 3-HR FFG BY +${exc}"</span>`
@@ -2682,7 +2742,7 @@ async function runEvaluate(payload, forceWn3) {
         <div class="kv"><span>Max 1-Hr p90 (PARDIG)</span><strong>${wn.max_1hr_p90_in}"</strong></div>
         <div class="kv"><span>3-Hr Mean / p75 / p90</span><strong>${wn.max_3hr_mean_in}" / ${wn.max_3hr_p75_in}" / ${wn.max_3hr_p90_in}"</strong></div>
         <div class="kv"><span>6-Hr Mean / p75 / p90</span><strong>${wn.max_6hr_mean_in ?? "--"}" / ${wn.max_6hr_p75_in ?? "--"}" / ${wn.max_6hr_p90_in}"</strong></div>
-        ${imergLine}${t2Line}`;
+        ${wn.area_ge_1in_pct != null ? `<div class="kv"><span>Area &ge;1.0&quot; / &ge;2.0&quot;</span><strong>${wn.area_ge_1in_pct}% / ${wn.area_ge_2in_pct ?? 0}%</strong></div>` : ""}${(d.stage2_ml && d.stage2_ml.wn3_calibrator && d.stage2_ml.wn3_calibrator.active) ? `<div class="kv"><span>Stage 2 WN3 Cal (N=${d.stage2_ml.wn3_calibrator.n_cases})</span><strong style="color:#a5d8ff;">Any ${d.stage2_ml.wn3_calibrator.raw_any_pct}%&rarr;${d.stage2_ml.any_ffw.prob_pct}% &middot; FFE ${d.stage2_ml.wn3_calibrator.raw_ffe_pct}%&rarr;${d.stage2_ml.ffe.prob_pct}%</strong></div>` : ""}${imergLine}${t2Line}`;
     } else {
       wnBox.innerHTML = `<span class="badge b-pend">${wn.status}</span><div style="margin-top:5px;color:#96adbe;">${wn.detail}</div>`;
     }
@@ -3161,6 +3221,9 @@ function syncTleMapVisibility(visible) {
     if (map.hasLayer(tleCandGroup)) map.removeLayer(tleCandGroup);
   }
   const chkLc = document.getElementById("chk-lcOverlay");
+  const lcLegBox = document.getElementById("lcTierLegendBox");
+  if (lcLegBox) lcLegBox.style.display = (!chkLc || chkLc.checked) ? "block" : "none";
+  if (typeof updateLegend === "function") updateLegend();
   const wantLc = visible && (!chkLc || chkLc.checked);
   if (wantLc) {
     if (!map.hasLayer(tleLcGroup)) tleLcGroup.addTo(map);
@@ -3210,16 +3273,27 @@ function _tleWn3HdrSuffix() {
   try {
     const p = (typeof tlePayload !== "undefined" && tlePayload) ? tlePayload : {};
     const f = p.feeds || {};
-    const wKey = (typeof tleActiveWin !== "undefined" && tleActiveWin) ? tleActiveWin : "0_6";
-    const w = (p.windows || {})[wKey] || (p.windows || {})["0_6"] || {};
-    const nh = Number(w.n_hrrr ?? p.n_hrrr ?? f.n_hrrr ?? f.hrrr_members ?? 6);
-    const nr = Number(w.n_rrfs ?? p.n_rrfs ?? f.n_rrfs ?? f.rrfs_members ?? 6);
-    const explicitWn3 = w.n_wn3 ?? p.n_wn3 ?? f.n_wn3 ?? f.wn3_members;
-    if (explicitWn3 != null && Number(explicitWn3) > 0) return ` + ${Number(explicitWn3)} WN3`;
-    const nm = Number(w.n_members ?? p.n_members ?? 0);
-    if (nm > nh + nr) return ` + ${nm - nh - nr} WN3`;
+    const wins = p.windows || {};
+    const wKey = (typeof tleActiveWin !== "undefined" && tleActiveWin && wins[tleActiveWin]) ? tleActiveWin : Object.keys(wins)[0];
+    const w = (wKey ? wins[wKey] : null) || {};
+    const nh = Number(w.n_hrrr ?? p.n_hrrr ?? 6);
+    const nr = Number(w.n_rrfs ?? p.n_rrfs ?? 6);
+    const explicitWn3 = w.n_wn3 ?? p.n_wn3 ?? f.n_wn3;
+    const nW = (explicitWn3 != null) ? Number(explicitWn3) : Math.max(0, Number(w.n_members ?? 0) - nh - nr);
+    if (nW > 0) {
+      const cycM = String(f.wn3_init_utc || "").match(/[T ]([0-9]{2})(?::[0-9]{2})?Z/);
+      const cycTag = cycM ? ` [${cycM[1]}Z]` : "";
+      return ` + ${nW} WN3${cycTag}`;
+    }
   } catch (e) {}
   return "";
+}
+
+function toggleKeyLc(on) {
+  const chk = document.getElementById("chk-lcOverlay");
+  if (chk) chk.checked = Boolean(on);
+  if (typeof renderTleOnMap === "function") renderTleOnMap();
+  if (typeof updateLegend === "function") updateLegend();
 }
 
 function _formatLcUtcShort(ts) {
@@ -3320,7 +3394,7 @@ function renderTleOnMap() {
     layer.bindTooltip(
       `<b>#${c.rank} ${c.rec_label}</b> (${c.ufvs_domain})<br>` +
       `ML Any: <b>${ms.mean_any_pct}%</b> | Con+: <b>${ms.mean_con_pct}%</b> | FFE: <b>${ms.mean_ffe_pct}%</b><br>` +
-      `TLE: ${ms.any_support}/${c.n_members} (H:${ms.hrrr_support} R:${ms.rrfs_support}) | 3h: ${qs.med_peak_3hr_in}" | FFG: ${qs.med_ffg_pct}%` + ((c.hydro_surface && c.hydro_surface.soil_flag && c.hydro_surface.soil_flag !== "NA") ? `<br>Soil: <b>${c.hydro_surface.soil_flag}</b> (${c.hydro_surface.soil_mean_pct}%) | Urban: <b>${c.hydro_surface.urban_flag}</b> (p95 ${c.hydro_surface.urban_p95_pct ?? c.hydro_surface.urban_max_pct}%)` : ""),
+      `TLE: ${ms.any_support}/${c.n_members} (H:${ms.hrrr_support} R:${ms.rrfs_support}${ms.wn3_support && !String(ms.wn3_support).endsWith('/0') ? ' W:' + ms.wn3_support : ''}) | 3h: ${qs.med_peak_3hr_in}" | FFG: ${qs.med_ffg_pct}%` + ((c.hydro_surface && c.hydro_surface.soil_flag && c.hydro_surface.soil_flag !== "NA") ? `<br>Soil: <b>${c.hydro_surface.soil_flag}</b> (${c.hydro_surface.soil_mean_pct}%) | Urban: <b>${c.hydro_surface.urban_flag}</b> (p95 ${c.hydro_surface.urban_p95_pct ?? c.hydro_surface.urban_max_pct}%)` : ""),
       { sticky: true }
     );
     layer.on("click", () => {
@@ -3548,7 +3622,7 @@ syncScarsVisibility();
   if (!box || !pill || typeof MutationObserver === "undefined") return;
   const syncPill = () => {
     const t = (box.textContent || "").toUpperCase();
-    if (t.includes("READY") || t.includes("LIVE") || t.includes("AVAILABLE") || t.includes("ACTIVE") || t.includes("EXCEEDS")) {
+    if (t.includes("READY") || t.includes("LIVE") || t.includes("AVAILABLE") || t.includes("ACTIVE") || t.includes("EXCEEDS") || t.includes("CALIBRATOR ACTIVE")) {
       pill.textContent = "LIVE";
       pill.style.background = "#1b5e20";
       pill.style.color = "#c8e6c9";
@@ -3762,7 +3836,7 @@ function generateMpdDraft() {
     const ms = tc.ml_summary || {};
     const qs = tc.qpf_summary || {};
     const hs = tc.hydro_surface || {};
-    drivers.push(`- TLE Consensus: ${ms.any_support}/${tc.n_members} members >=37% (HRRR ${ms.hrrr_support}, RRFS ${ms.rrfs_support}); med FFG ${qs.med_ffg_pct}%; MRMS 3h obs ${qs.mrms_3hr_max_in}".`);
+    drivers.push(`- TLE Consensus: ${ms.any_support}/${tc.n_members} members >=37% (HRRR ${ms.hrrr_support}, RRFS ${ms.rrfs_support}${ms.wn3_support && !String(ms.wn3_support).endsWith('/0') ? ', WN3 ' + ms.wn3_support : ''}); med FFG ${qs.med_ffg_pct}%; MRMS 3h obs ${qs.mrms_3hr_max_in}".`);
     if (hs.soil_mean_pct != null || hs.urban_mean_pct != null) {
       const sPart = hs.soil_mean_pct != null ? `HRRR Soil ${hs.soil_flag} (${hs.soil_mean_pct}%, p90 ${hs.soil_p90_pct}%)` : "";
       const uPart = hs.urban_mean_pct != null ? `NLCD Urban ${hs.urban_flag} (p95 ${hs.urban_p95_pct ?? hs.urban_max_pct}%, avg ${hs.urban_mean_pct}%)` : "";
@@ -4301,6 +4375,76 @@ const _origVerifObserver = setInterval(() => {
 setTimeout(() => refreshAiEro(false), 900);
 
 setTimeout(() => refreshTleVerification(false), 500);
+
+// --- STARTUP TELEMETRY SYNC (30d ML Drift, FFW Verification Scorecard, & WN3 Readiness Pill) ---
+(function _initMetWatchStartupTelemetry() {
+  async function _bootSyncDrift() {
+    const mini = document.getElementById("mlDriftMiniBadge");
+    const strip = document.getElementById("vDriftStrip");
+    try {
+      const r = await fetch("/api/ml_drift", { cache: "no-store" });
+      if (!r.ok) return;
+      const d = await r.json();
+      if (!d || d.error) return;
+      const t30 = d.tle_30d || {};
+      const st = String(t30.status || "NOMINAL");
+      const n = t30.n_candidates != null ? t30.n_candidates : 0;
+      const brier = t30.brier_any != null ? Number(t30.brier_any).toFixed(3) : "--";
+      const bss = t30.bss_vs_prod_climo != null ? (Number(t30.bss_vs_prod_climo) >= 0 ? "+" : "") + Number(t30.bss_vs_prod_climo).toFixed(2) : "--";
+      const bias = t30.bias_pct != null ? (Number(t30.bias_pct) >= 0 ? "+" : "") + Number(t30.bias_pct).toFixed(1) + "%" : "--";
+      const eroVerif = (d.ai_ero && d.ai_ero.verified_days_total != null) ? d.ai_ero.verified_days_total : 0;
+      let fg = "#8ce99a", bd = "rgba(140,233,154,0.35)";
+      if (st.includes("ALERT")) { fg = "#ff8787"; bd = "rgba(255,135,135,0.45)"; }
+      else if (st.includes("WATCH")) { fg = "#ffd43b"; bd = "rgba(255,212,59,0.40)"; }
+      if (mini) {
+        mini.style.borderColor = bd;
+        mini.innerHTML = `<span style="color:${fg};font-weight:700;">30d Drift: ${st}</span> &middot; Brier <b>${brier}</b> &middot; BSS <b>${bss}</b> &middot; Bias <b>${bias}</b> <span style="color:#7fa6c4;">(N=${n})</span>`;
+      }
+      if (strip) {
+        strip.innerHTML = `<b>30d ML Drift (${st}):</b> Brier ${brier} | BSS ${bss} | Bias ${bias} | TLE cases: ${n} | AI ERO verified days: ${eroVerif}`;
+      }
+    } catch (_e) {}
+  }
+
+  async function _bootSyncWn3Pill() {
+    if (window.__IS_STATIC_MODE__) return;
+    try {
+      const r = await fetch("/api/wn3_status", { cache: "no-store" });
+      if (!r.ok) return;
+      const d = await r.json();
+      const pill = document.getElementById("wn3StatusPill");
+      const box = document.getElementById("wn3Box");
+      if (d && d.active && pill) {
+        const calLbl = d.calibrator_active ? ` · CAL N=${d.calibrator_n}` : "";
+        pill.textContent = `READY${calLbl}`;
+        pill.style.background = "#1b5e20";
+        pill.style.color = "#c8e6c9";
+        if (box && (box.textContent || "").includes("Click Evaluate")) {
+          const cyc = d.latest_init_utc ? ` (Latest cycle: <b>${d.latest_init_utc}</b>)` : "";
+          box.innerHTML = `<span style="color:#8ce99a;font-weight:600;">WeatherNext 3 + Stage 2 Calibrator active</span>${cyc}.<div style="margin-top:3px;color:#9fb8ca;">Evaluate a LAT...LON, sketch a box, or load a TLE candidate to extract 0&ndash;6 hr PARDIG QPF.</div>`;
+        }
+      }
+    } catch (_e) {}
+  }
+
+  function _bootSyncVerif() {
+    if (typeof refreshTleVerification === "function") {
+      try { refreshTleVerification(false); } catch (_e) {}
+    } else if (typeof loadTleVerification === "function") {
+      try { loadTleVerification(false); } catch (_e) {}
+    }
+  }
+
+  window.refreshMlDriftGlobal = _bootSyncDrift;
+  setTimeout(() => {
+    _bootSyncDrift();
+    _bootSyncWn3Pill();
+    _bootSyncVerif();
+  }, 350);
+  setInterval(_bootSyncDrift, 300000);
+  setInterval(_bootSyncVerif, 300000);
+})();
+
 </script>
 </body>
 </html>
@@ -5506,8 +5650,19 @@ def enrich_replay_geojson_with_stage2(gj: Dict[str, Any]) -> Dict[str, Any]:
     return gj
 
 class MetWatchHandler(BaseHTTPRequestHandler):
-    def _send_json(self, payload: Any, code: int = 200):
-        body = json.dumps(payload).encode("utf-8")
+    def _send_json(self, data: Any, code: int = 200) -> None:
+        import math as _math_json
+
+        def _clean_json(obj: Any) -> Any:
+            if isinstance(obj, float):
+                return obj if _math_json.isfinite(obj) else None
+            if isinstance(obj, dict):
+                return {k: _clean_json(v) for k, v in obj.items()}
+            if isinstance(obj, (list, tuple)):
+                return [_clean_json(x) for x in obj]
+            return obj
+
+        body = json.dumps(_clean_json(data), allow_nan=False).encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Cache-Control", "no-store, no-cache, must-revalidate")
@@ -5516,6 +5671,13 @@ class MetWatchHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
+        if self.path.split("?", 1)[0] == "/api/wn3_status":
+            try:
+                import wn3_engine as _w3s
+                self._send_json(_w3s.get_wn3_status_summary())
+            except Exception as exc:
+                self._send_json({"active": False, "error": str(exc)[:120]})
+            return
         if self.path.split("?", 1)[0] == "/api/lightningcast":
             import json as _json_lc, time as _time_lc
             now_ts = _time_lc.time()
@@ -5548,26 +5710,39 @@ class MetWatchHandler(BaseHTTPRequestHandler):
             return
         if self.path.split("?", 1)[0] == "/api/ml_drift":
             base_dir = Path(__file__).resolve().parent
-            for cand in (base_dir / "benchmark_results" / "ml_drift_summary.json", base_dir / "docs" / "data" / "ml_drift_summary.json"):
+            for cand in (
+                LOCAL_STATE_DIR / "ml_drift_summary.json",
+                base_dir / "benchmark_results" / "ml_drift_summary.json",
+                base_dir / "docs" / "data" / "ml_drift_summary.json",
+            ):
                 if cand.exists():
                     try:
                         self._send_json(json.loads(cand.read_text(encoding="utf-8")))
                         return
-                    except Exception as exc:
-                        self._send_json({"error": str(exc)}, code=500)
-                        return
+                    except Exception:
+                        continue
             self._send_json({"status": "UNAVAILABLE"}, code=404)
             return
         if self.path.split("?", 1)[0] == "/api/tle_verification":
             force_v = "refresh=1" in self.path
-            vpath = Path(__file__).resolve().parent / "benchmark_results" / "tle_verification_summary.json"
+            base_dir = Path(__file__).resolve().parent
+            tracked_v = base_dir / "benchmark_results" / "tle_verification_summary.json"
+            local_v = LOCAL_STATE_DIR / "tle_verification_summary.json"
+            docs_v = base_dir / "docs" / "data" / "tle_verification_summary.json"
             try:
-                if force_v or not vpath.exists():
+                if force_v or (not local_v.exists() and not tracked_v.exists() and not docs_v.exists()):
                     with _VERIF_LOCK:
+                        orig_bytes = tracked_v.read_bytes() if (tracked_v.exists() and not _IS_CI_WEB) else None
                         import verify_tle_history as _vth
                         data = _vth.verify_all()
+                        if not _IS_CI_WEB:
+                            LOCAL_STATE_DIR.mkdir(parents=True, exist_ok=True)
+                            local_v.write_text(json.dumps(data), encoding="utf-8")
+                            if orig_bytes is not None:
+                                tracked_v.write_bytes(orig_bytes)
                 else:
-                    data = json.loads(vpath.read_text(encoding="utf-8"))
+                    best_p = next(p for p in (local_v, tracked_v, docs_v) if p.exists())
+                    data = json.loads(best_p.read_text(encoding="utf-8"))
                 self._send_json(data)
             except Exception as exc:
                 self._send_json({"error": str(exc)}, code=500)
@@ -5678,6 +5853,7 @@ class MetWatchHandler(BaseHTTPRequestHandler):
 # Days 1-5 Bias-Aware 82-Member AI ERO State & 3-Hour Background Scheduler
 # ---------------------------------------------------------------------------
 AI_ERO_PATH = Path(__file__).resolve().parent / "benchmark_results" / "ai_ero_latest.json"
+AI_ERO_LOCAL_PATH = LOCAL_STATE_DIR / "ai_ero_latest.json"
 _AI_ERO_LOCK = threading.Lock()
 _AI_ERO_STATE: Dict[str, Any] = {
     "running": False,
@@ -5687,19 +5863,34 @@ _AI_ERO_STATE: Dict[str, Any] = {
 
 
 def _load_ai_ero_from_disk() -> Optional[Dict[str, Any]]:
-    if not AI_ERO_PATH.exists():
+    cands: List[Dict[str, Any]] = []
+    for fp in (AI_ERO_LOCAL_PATH, AI_ERO_PATH):
+        if fp.exists():
+            try:
+                d = json.loads(fp.read_text(encoding="utf-8"))
+                if isinstance(d, dict) and d.get("days"):
+                    cands.append(d)
+            except Exception:
+                pass
+    if not cands:
         return None
-    try:
-        return json.loads(AI_ERO_PATH.read_text(encoding="utf-8"))
-    except Exception:
-        return None
+    cands.sort(
+        key=lambda d: (
+            str(d.get("lead_cycle_utc") or ""),
+            1 if d.get("wn3_active") else 0,
+            str(d.get("generated_utc") or ""),
+        ),
+        reverse=True,
+    )
+    return cands[0]
 
 
 def _run_ai_ero_worker(reason: str = "manual") -> None:
     try:
         import ai_ero_engine as _aee
-        print(f"[AI-ERO] Starting 82-member Days 1-5 scan ({reason})...", flush=True)
-        _aee.run_ai_ero_scan()
+        suite_lbl = "3-System (EC-AIFS + AIGEFS + WN3)" if _local_wn3_ready() else "82-member (EC-AIFS + AIGEFS)"
+        print(f"[AI-ERO] Starting Days 1-5 {suite_lbl} scan ({reason})...", flush=True)
+        _aee.run_ai_ero_scan(use_wn3=True)
         with _AI_ERO_LOCK:
             _AI_ERO_STATE["last_error"] = None
     except Exception as exc:
@@ -5711,14 +5902,14 @@ def _run_ai_ero_worker(reason: str = "manual") -> None:
             _AI_ERO_STATE["running"] = False
 
 
-def get_ai_ero_state(trigger_refresh: bool = False) -> Dict[str, Any]:
+def get_ai_ero_state(trigger_refresh: bool = False, reason: str = "api-refresh") -> Dict[str, Any]:
     with _AI_ERO_LOCK:
         if trigger_refresh and not _AI_ERO_STATE["running"]:
             _AI_ERO_STATE["running"] = True
             _AI_ERO_STATE["started_utc"] = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
             threading.Thread(
                 target=_run_ai_ero_worker,
-                args=("api-refresh",),
+                args=(reason,),
                 name="ai-ero-refresh",
                 daemon=True,
             ).start()
@@ -5734,24 +5925,34 @@ def get_ai_ero_state(trigger_refresh: bool = False) -> Dict[str, Any]:
 
 
 def _start_ai_ero_scheduler() -> None:
+    def _check_once(tag: str) -> None:
+        try:
+            cur = _load_ai_ero_from_disk()
+            need = False
+            why = tag
+            if cur is None:
+                need = True
+            else:
+                if _local_wn3_ready() and not cur.get("wn3_active"):
+                    need = True
+                    why = f"{tag}-wn3-upgrade"
+                gen = cur.get("generated_utc")
+                if gen:
+                    dt = datetime.strptime(gen, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+                    if (datetime.now(timezone.utc) - dt).total_seconds() >= 10800.0:
+                        need = True
+            if need:
+                get_ai_ero_state(trigger_refresh=True, reason=why)
+        except Exception:
+            pass
+
     def _loop() -> None:
+        time.sleep(8.0)
+        _check_once("startup")
         while True:
             time.sleep(180.0)
-            try:
-                cur = _load_ai_ero_from_disk()
-                need = False
-                if cur is None:
-                    need = True
-                else:
-                    gen = cur.get("generated_utc")
-                    if gen:
-                        dt = datetime.strptime(gen, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
-                        if (datetime.now(timezone.utc) - dt).total_seconds() >= 10800.0:
-                            need = True
-                if need:
-                    get_ai_ero_state(trigger_refresh=True)
-            except Exception:
-                pass
+            _check_once("3h-auto")
+
     threading.Thread(target=_loop, name="ai-ero-3h-scheduler", daemon=True).start()
 
 
@@ -5768,10 +5969,12 @@ def _start_tle_hourly_autopilot() -> None:
                 st = get_tle_recommender_state(trigger_refresh=False)
                 if st.get("running"):
                     continue
-                cur_bh = ((st.get("payload") or {}).get("base_hour_utc") or "")
-                if cur_bh != target_bh and (time.time() - last_kick) >= 420.0:
+                p = st.get("payload") or {}
+                cur_bh = p.get("base_hour_utc") or ""
+                missing_wn3 = _local_wn3_ready() and not (p.get("feeds") or {}).get("wn3_active")
+                if (cur_bh != target_bh or missing_wn3) and (time.time() - last_kick) >= 420.0:
                     last_kick = time.time()
-                    print(f"[TLE-AUTOPILOT] UTC hour rollover -> triggering {target_bh} scan...")
+                    print(f"[TLE-AUTOPILOT] Triggering {target_bh} 15-member scan (missing_wn3={missing_wn3})...")
                     get_tle_recommender_state(trigger_refresh=True)
             except Exception:
                 pass
@@ -5780,11 +5983,14 @@ def _start_tle_hourly_autopilot() -> None:
 
 if __name__ == "__main__":
     _start_tle_hourly_autopilot()
+    _start_ai_ero_scheduler()
     url = f"http://{HOST}:{PORT}"
     start_tle_hourly_scheduler()
-    print(f"WPC MetWatch Web Dashboard v3 (with Hourly 12-Member TLE Recommender) running at {url}")
+    suite_banner = "15-Member HRRR+RRFS+WN3 TLE & 3-System Days 1-5 AI-ERO" if _local_wn3_ready() else "12-Member TLE & Days 1-5 AI-ERO"
+    print(f"WPC MetWatch Web Dashboard v3 ({suite_banner}) running at {url}")
     print("Press Ctrl+C in this PowerShell window to stop the server.")
-    threading.Timer(1.0, lambda: webbrowser.open(url)).start()
+    if _os_web.environ.get("METWATCH_NO_BROWSER") != "1":
+        threading.Timer(1.0, lambda: webbrowser.open(url)).start()
     server = ThreadingHTTPServer((HOST, PORT), MetWatchHandler)
     try:
         server.serve_forever()

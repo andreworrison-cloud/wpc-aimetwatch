@@ -45,6 +45,7 @@ prepare_github_migration.py
 # Stage 2 v3.0 & NARR PWAT Climatology Cloud Whitelist
 *.spill
 !models/ai_ero_calibrator_v1.joblib
+!models/stage2_wn3_calibrator_v1.joblib
 !benchmark_results/narr_pwat_daily_climo_0p1.npz
 !benchmark_results/stage2_replay_oof_2016_2026.json
 !benchmark_results/stage2_v21_vs_v3_gate_report.json

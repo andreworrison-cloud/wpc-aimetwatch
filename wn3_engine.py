@@ -455,3 +455,43 @@ def fetch_wn3_synoptic_ero_5day(
     if verbose:
         print(f"  WeatherNext 3 Synoptic ({init_tag}Z, Days 1-5): built 0.25-deg CONUS grids in {time.perf_counter() - t_dl:.1f}s")
     return {"active": True, "init_dt": init_dt, "init_utc": init_dt.strftime("%Y-%m-%d %HZ"), "days": days_out}
+
+
+_STATUS_SUMMARY_CACHE: Dict[str, Any] = {"ts": 0.0, "data": None}
+
+
+def get_wn3_status_summary(force: bool = False) -> Dict[str, Any]:
+    """Fast cached readiness & latest-cycle summary for UI status pill (/api/wn3_status)."""
+    now_ts = time.time()
+    if not force and _STATUS_SUMMARY_CACHE["data"] is not None and (now_ts - _STATUS_SUMMARY_CACHE["ts"] < 300.0):
+        return _STATUS_SUMMARY_CACHE["data"]
+    avail = wn3_available(force=force)
+    cal_path = ROOT / "models" / "stage2_wn3_calibrator_v1.joblib"
+    cal_ok = False
+    cal_n = 0
+    if cal_path.exists():
+        try:
+            import joblib as _jb
+            b = _jb.load(cal_path)
+            if isinstance(b, dict) and b.get("production_ready"):
+                cal_ok = True
+                cal_n = int(b.get("n_cases", 0))
+        except Exception:
+            pass
+    latest_init = None
+    if avail:
+        try:
+            disc = discover_latest_hourly_run()
+            if disc is not None:
+                latest_init = disc[0].strftime("%Y-%m-%dT%H:00Z")
+        except Exception:
+            pass
+    out = {
+        "active": bool(avail),
+        "note": _PROBE_STATE.get("note", "Active" if avail else "Inactive"),
+        "latest_init_utc": latest_init,
+        "calibrator_active": cal_ok,
+        "calibrator_n": cal_n,
+    }
+    _STATUS_SUMMARY_CACHE.update({"ts": now_ts, "data": out})
+    return out

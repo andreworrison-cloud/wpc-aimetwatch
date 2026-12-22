@@ -27,7 +27,12 @@ from shapely.ops import unary_union
 
 ROOT = Path(__file__).resolve().parent
 CACHE_DIR = ROOT / "grib_cache" / "ai_ero"
-OUT_PATH = ROOT / "benchmark_results" / "ai_ero_latest.json"
+import os as _os_ero
+_IS_CI_ENV = _os_ero.environ.get("GITHUB_ACTIONS", "").lower() == "true" or _os_ero.environ.get("METWATCH_WRITE_TRACKED", "") == "1"
+LOCAL_STATE_DIR = ROOT / "grib_cache" / "local_state"
+if not _IS_CI_ENV:
+    LOCAL_STATE_DIR.mkdir(parents=True, exist_ok=True)
+OUT_PATH = (ROOT / "benchmark_results" / "ai_ero_latest.json") if _IS_CI_ENV else (LOCAL_STATE_DIR / "ai_ero_latest.json")
 HDR = {"User-Agent": "WPC-MetWatch-AI-ERO/3.0 (weather.gov)"}
 
 CONUS_LAT_MIN, CONUS_LAT_MAX = 24.0, 50.0
@@ -1463,6 +1468,7 @@ def run_ai_ero_scan(use_wn3: bool = True) -> Dict[str, Any]:
         pk_aig_p75 = _conus_peak(np.percentile(aigefs_24, 75, axis=0) if aigefs_24 is not None else None)
         pk_ec_det = _conus_peak(ec_det_24)
         pk_ai_det = _conus_peak(ai_det_24)
+        pk_wn3_p75 = _conus_peak(np.where(land, wn3_d["q24_p75_liq"], 0.0) if wn3_d is not None else None)
 
         top_prob = round(float(np.max(prob_sm)), 1)
         top_ffw = round(float(np.max(ffw_prob_sm)), 1)
@@ -1494,6 +1500,7 @@ def run_ai_ero_scan(use_wn3: bool = True) -> Dict[str, Any]:
                 "aigefs_p75": pk_aig_p75,
                 "ec_aifs_det": pk_ec_det,
                 "noaa_aigfs_det": pk_ai_det,
+                "wn3_p75": pk_wn3_p75,
             },
             "focus_corridors": corridors,
             "ero_polygons": ero_polys,
@@ -1522,17 +1529,20 @@ def run_ai_ero_scan(use_wn3: bool = True) -> Dict[str, Any]:
             "ec_aifs_det": ec_det_cyc.strftime("%Y-%m-%dT%H:00Z") if ec_det_cyc else None,
             "noaa_aigefs": aigefs_cyc.strftime("%Y-%m-%dT%H:00Z") if aigefs_cyc else None,
             "noaa_aigfs_det": aigfs_cyc.strftime("%Y-%m-%dT%H:00Z") if aigfs_cyc else None,
+            "weathernext3": wn3_ero.get("init_utc") if wn3_ero.get("active") else None,
         },
+        "wn3_active": bool(wn3_ero.get("active")),
         "total_members": (days_out[0]["n_aifs_ens"] if days_out else 0) + (days_out[0]["n_aigefs"] if days_out else 0),
         "days": days_out,
     }
     OUT_PATH.parent.mkdir(parents=True, exist_ok=True)
     OUT_PATH.write_text(json.dumps(payload), encoding="utf-8")
-    try:
-        import passive_ml_flywheel as _pmf
-        _pmf.record_and_verify_ai_ero(payload, verbose=True)
-    except Exception as _exc:
-        print(f'  [Flywheel] AI ERO ledger hook warning: {_exc}')
+    if _IS_CI_ENV:
+        try:
+            import passive_ml_flywheel as _pmf
+            _pmf.record_and_verify_ai_ero(payload, verbose=True)
+        except Exception as _exc:
+            print(f'  [Flywheel] AI ERO ledger hook warning: {_exc}')
     print(f"\n[OK] Saved {OUT_PATH.name} ({OUT_PATH.stat().st_size / 1024:.1f} KB) in {payload['elapsed_sec']}s")
     return payload
 
