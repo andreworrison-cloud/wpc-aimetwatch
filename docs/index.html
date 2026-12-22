@@ -439,6 +439,19 @@ details.adv-drawer > summary::-webkit-details-marker { display:none; }
           </label>
           <span id="lcMetaSpan" style="color:#ffd54f;font-weight:700;">--</span>
         </div>
+        <div id="lcTierLegendBox" style="margin:3px 0 5px 0;padding:4px 6px;background:#071019;border:1px solid rgba(255,202,40,0.18);border-radius:4px;font-size:9.6px;color:#b8d4ea;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:2px;">
+            <span><b style="color:#ffe082;">LightningCast v2 (60-min CI):</b></span>
+            <span style="color:#7fa6c4;font-size:9px;">ABI Parallax-Aligned</span>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+            <span><span style="display:inline-block;width:12px;border-top:1.6px dashed #fff176;vertical-align:3px;margin-right:3px;"></span>10%</span>
+            <span><span style="display:inline-block;width:12px;border-top:2px solid #ffca28;vertical-align:3px;margin-right:3px;"></span>30%</span>
+            <span><span style="display:inline-block;width:12px;border-top:2.2px solid #ff6d00;vertical-align:3px;margin-right:3px;"></span>50%</span>
+            <span><span style="display:inline-block;width:12px;border-top:2.5px solid #ff1744;vertical-align:3px;margin-right:3px;"></span>70%</span>
+            <span><span style="display:inline-block;width:12px;border-top:2.8px solid #e040fb;vertical-align:3px;margin-right:3px;"></span>90%</span>
+          </div>
+        </div>
         <div style="margin:5px 0 4px 0;padding:5px 6px;background:#071019;border:1px solid rgba(255,255,255,0.08);border-radius:4px;font-size:9.8px;color:#9fb8ca;">
           <div style="margin-bottom:3px;"><b style="color:#d4ecff;">Map Shading:</b> % of TLE members &ge;75% FFG (&ge;0.5&quot;) or heavy rain (3h&ge;1.5&quot; / 6h&ge;2.25&quot;)</div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
@@ -483,7 +496,7 @@ details.adv-drawer > summary::-webkit-details-marker { display:none; }
           </summary>
           <div id="wn3Box" style="font-size:11.5px;margin-top:7px;">Click <b>Evaluate</b> to check WeatherNext 3.</div>
           <div class="row" style="margin-top:6px;">
-            <button class="sec" onclick="evaluateCurrent(true)">Re-check WN3 Allowlist</button>
+            <button class="sec" onclick="evaluateCurrent(true)" id="wn3RecheckBtn">Refresh WN3 QPF</button>
           </div>
         </details>
       </div>
@@ -1188,6 +1201,8 @@ function toggleKeyEroControl(chkId, on) {
 function updateLegend() {
   if (!legendDiv) return;
   if (activeTab === "replay") {
+    const lcChkEl = document.getElementById('chk-lcOverlay');
+    const lcOn = lcChkEl ? lcChkEl.checked : true;
     legendDiv.innerHTML = `
       <div style="font-weight:700;color:#7fd7ff;margin-bottom:4px;">Case-Study Replay Key</div>
       <div><span class="sw" style="background:#ff00ff;"></span>Catastrophic FFW (FFE)</div>
@@ -1303,6 +1318,7 @@ function updateLegend() {
     legendDiv.innerHTML = `
       <div style="font-weight:700;color:#7fd7ff;margin-bottom:4px;">WPC Operational Key (Click to Toggle)</div>
       <label class="leg-row ${tleOn ? '' : 'off'}"><input type="checkbox" ${tleOn ? 'checked' : ''} onchange="toggleKeyTle(this.checked)"><span class="sw" style="background:transparent;border:2px dashed #ff2299;"></span>TLE Candidate MPD</label>
+      <label class="leg-row ${lcOn ? '' : 'off'}"><input type="checkbox" ${lcOn ? 'checked' : ''} onchange="toggleKeyLc(this.checked)"><span class="sw" style="background:transparent;border:2px solid #ff6d00;"></span>LightningCast v2 (10&ndash;90%)</label>
       ${mkRow('candidateMpd', '<span class="sw" style="background:transparent;border:2px dashed #00e5ff;"></span>', 'Evaluator MPD Box')}
       ${mkRow('activeMpd', '<span class="sw" style="background:transparent;border:2px dashed #C77DFF;"></span>', 'Active MPDs (Likely / Poss)')}
       ${mkRow('warnings', '<span class="sw" style="background:#ff2222;"></span>', 'FFW / Flood Alerts')}
@@ -1838,7 +1854,9 @@ async function runEvaluate(payload, forceWn3) {
     renderMlCard(d.stage2_ml || d.stage1_ml, d.active_ffw, d.active_mpd);
 
     const wn = d.weathernext3, wnBox = document.getElementById("wn3Box");
+    const wnDet = document.getElementById("wn3Details");
     if (wn.status === "ACTIVE") {
+      if (wnDet) wnDet.open = true;
       const exc = (f.ffg_3hr_min_in != null && wn.max_3hr_p90_in != null) ? (wn.max_3hr_p90_in - f.ffg_3hr_min_in).toFixed(2) : null;
       const badge = exc !== null && parseFloat(exc) >= 0
         ? `<span class="badge b-alert">EXCEEDS 3-HR FFG BY +${exc}"</span>`
@@ -1855,7 +1873,7 @@ async function runEvaluate(payload, forceWn3) {
         <div class="kv"><span>Max 1-Hr p90 (PARDIG)</span><strong>${wn.max_1hr_p90_in}"</strong></div>
         <div class="kv"><span>3-Hr Mean / p75 / p90</span><strong>${wn.max_3hr_mean_in}" / ${wn.max_3hr_p75_in}" / ${wn.max_3hr_p90_in}"</strong></div>
         <div class="kv"><span>6-Hr Mean / p75 / p90</span><strong>${wn.max_6hr_mean_in ?? "--"}" / ${wn.max_6hr_p75_in ?? "--"}" / ${wn.max_6hr_p90_in}"</strong></div>
-        ${imergLine}${t2Line}`;
+        ${wn.area_ge_1in_pct != null ? `<div class="kv"><span>Area &ge;1.0&quot; / &ge;2.0&quot;</span><strong>${wn.area_ge_1in_pct}% / ${wn.area_ge_2in_pct ?? 0}%</strong></div>` : ""}${(d.stage2_ml && d.stage2_ml.wn3_calibrator && d.stage2_ml.wn3_calibrator.active) ? `<div class="kv"><span>Stage 2 WN3 Cal (N=${d.stage2_ml.wn3_calibrator.n_cases})</span><strong style="color:#a5d8ff;">Any ${d.stage2_ml.wn3_calibrator.raw_any_pct}%&rarr;${d.stage2_ml.any_ffw.prob_pct}% &middot; FFE ${d.stage2_ml.wn3_calibrator.raw_ffe_pct}%&rarr;${d.stage2_ml.ffe.prob_pct}%</strong></div>` : ""}${imergLine}${t2Line}`;
     } else {
       wnBox.innerHTML = `<span class="badge b-pend">${wn.status}</span><div style="margin-top:5px;color:#96adbe;">${wn.detail}</div>`;
     }
@@ -2334,6 +2352,9 @@ function syncTleMapVisibility(visible) {
     if (map.hasLayer(tleCandGroup)) map.removeLayer(tleCandGroup);
   }
   const chkLc = document.getElementById("chk-lcOverlay");
+  const lcLegBox = document.getElementById("lcTierLegendBox");
+  if (lcLegBox) lcLegBox.style.display = (!chkLc || chkLc.checked) ? "block" : "none";
+  if (typeof updateLegend === "function") updateLegend();
   const wantLc = visible && (!chkLc || chkLc.checked);
   if (wantLc) {
     if (!map.hasLayer(tleLcGroup)) tleLcGroup.addTo(map);
@@ -2383,16 +2404,27 @@ function _tleWn3HdrSuffix() {
   try {
     const p = (typeof tlePayload !== "undefined" && tlePayload) ? tlePayload : {};
     const f = p.feeds || {};
-    const wKey = (typeof tleActiveWin !== "undefined" && tleActiveWin) ? tleActiveWin : "0_6";
-    const w = (p.windows || {})[wKey] || (p.windows || {})["0_6"] || {};
-    const nh = Number(w.n_hrrr ?? p.n_hrrr ?? f.n_hrrr ?? f.hrrr_members ?? 6);
-    const nr = Number(w.n_rrfs ?? p.n_rrfs ?? f.n_rrfs ?? f.rrfs_members ?? 6);
-    const explicitWn3 = w.n_wn3 ?? p.n_wn3 ?? f.n_wn3 ?? f.wn3_members;
-    if (explicitWn3 != null && Number(explicitWn3) > 0) return ` + ${Number(explicitWn3)} WN3`;
-    const nm = Number(w.n_members ?? p.n_members ?? 0);
-    if (nm > nh + nr) return ` + ${nm - nh - nr} WN3`;
+    const wins = p.windows || {};
+    const wKey = (typeof tleActiveWin !== "undefined" && tleActiveWin && wins[tleActiveWin]) ? tleActiveWin : Object.keys(wins)[0];
+    const w = (wKey ? wins[wKey] : null) || {};
+    const nh = Number(w.n_hrrr ?? p.n_hrrr ?? 6);
+    const nr = Number(w.n_rrfs ?? p.n_rrfs ?? 6);
+    const explicitWn3 = w.n_wn3 ?? p.n_wn3 ?? f.n_wn3;
+    const nW = (explicitWn3 != null) ? Number(explicitWn3) : Math.max(0, Number(w.n_members ?? 0) - nh - nr);
+    if (nW > 0) {
+      const cycM = String(f.wn3_init_utc || "").match(/[T ]([0-9]{2})(?::[0-9]{2})?Z/);
+      const cycTag = cycM ? ` [${cycM[1]}Z]` : "";
+      return ` + ${nW} WN3${cycTag}`;
+    }
   } catch (e) {}
   return "";
+}
+
+function toggleKeyLc(on) {
+  const chk = document.getElementById("chk-lcOverlay");
+  if (chk) chk.checked = Boolean(on);
+  if (typeof renderTleOnMap === "function") renderTleOnMap();
+  if (typeof updateLegend === "function") updateLegend();
 }
 
 function _formatLcUtcShort(ts) {
@@ -2493,7 +2525,7 @@ function renderTleOnMap() {
     layer.bindTooltip(
       `<b>#${c.rank} ${c.rec_label}</b> (${c.ufvs_domain})<br>` +
       `ML Any: <b>${ms.mean_any_pct}%</b> | Con+: <b>${ms.mean_con_pct}%</b> | FFE: <b>${ms.mean_ffe_pct}%</b><br>` +
-      `TLE: ${ms.any_support}/${c.n_members} (H:${ms.hrrr_support} R:${ms.rrfs_support}) | 3h: ${qs.med_peak_3hr_in}" | FFG: ${qs.med_ffg_pct}%` + ((c.hydro_surface && c.hydro_surface.soil_flag && c.hydro_surface.soil_flag !== "NA") ? `<br>Soil: <b>${c.hydro_surface.soil_flag}</b> (${c.hydro_surface.soil_mean_pct}%) | Urban: <b>${c.hydro_surface.urban_flag}</b> (p95 ${c.hydro_surface.urban_p95_pct ?? c.hydro_surface.urban_max_pct}%)` : ""),
+      `TLE: ${ms.any_support}/${c.n_members} (H:${ms.hrrr_support} R:${ms.rrfs_support}${ms.wn3_support && !String(ms.wn3_support).endsWith('/0') ? ' W:' + ms.wn3_support : ''}) | 3h: ${qs.med_peak_3hr_in}" | FFG: ${qs.med_ffg_pct}%` + ((c.hydro_surface && c.hydro_surface.soil_flag && c.hydro_surface.soil_flag !== "NA") ? `<br>Soil: <b>${c.hydro_surface.soil_flag}</b> (${c.hydro_surface.soil_mean_pct}%) | Urban: <b>${c.hydro_surface.urban_flag}</b> (p95 ${c.hydro_surface.urban_p95_pct ?? c.hydro_surface.urban_max_pct}%)` : ""),
       { sticky: true }
     );
     layer.on("click", () => {
@@ -2721,7 +2753,7 @@ syncScarsVisibility();
   if (!box || !pill || typeof MutationObserver === "undefined") return;
   const syncPill = () => {
     const t = (box.textContent || "").toUpperCase();
-    if (t.includes("READY") || t.includes("LIVE") || t.includes("AVAILABLE") || t.includes("ACTIVE") || t.includes("EXCEEDS")) {
+    if (t.includes("READY") || t.includes("LIVE") || t.includes("AVAILABLE") || t.includes("ACTIVE") || t.includes("EXCEEDS") || t.includes("CALIBRATOR ACTIVE")) {
       pill.textContent = "LIVE";
       pill.style.background = "#1b5e20";
       pill.style.color = "#c8e6c9";
@@ -2935,7 +2967,7 @@ function generateMpdDraft() {
     const ms = tc.ml_summary || {};
     const qs = tc.qpf_summary || {};
     const hs = tc.hydro_surface || {};
-    drivers.push(`- TLE Consensus: ${ms.any_support}/${tc.n_members} members >=37% (HRRR ${ms.hrrr_support}, RRFS ${ms.rrfs_support}); med FFG ${qs.med_ffg_pct}%; MRMS 3h obs ${qs.mrms_3hr_max_in}".`);
+    drivers.push(`- TLE Consensus: ${ms.any_support}/${tc.n_members} members >=37% (HRRR ${ms.hrrr_support}, RRFS ${ms.rrfs_support}${ms.wn3_support && !String(ms.wn3_support).endsWith('/0') ? ', WN3 ' + ms.wn3_support : ''}); med FFG ${qs.med_ffg_pct}%; MRMS 3h obs ${qs.mrms_3hr_max_in}".`);
     if (hs.soil_mean_pct != null || hs.urban_mean_pct != null) {
       const sPart = hs.soil_mean_pct != null ? `HRRR Soil ${hs.soil_flag} (${hs.soil_mean_pct}%, p90 ${hs.soil_p90_pct}%)` : "";
       const uPart = hs.urban_mean_pct != null ? `NLCD Urban ${hs.urban_flag} (p95 ${hs.urban_p95_pct ?? hs.urban_max_pct}%, avg ${hs.urban_mean_pct}%)` : "";
@@ -3474,6 +3506,76 @@ const _origVerifObserver = setInterval(() => {
 setTimeout(() => refreshAiEro(false), 900);
 
 setTimeout(() => refreshTleVerification(false), 500);
+
+// --- STARTUP TELEMETRY SYNC (30d ML Drift, FFW Verification Scorecard, & WN3 Readiness Pill) ---
+(function _initMetWatchStartupTelemetry() {
+  async function _bootSyncDrift() {
+    const mini = document.getElementById("mlDriftMiniBadge");
+    const strip = document.getElementById("vDriftStrip");
+    try {
+      const r = await fetch("/api/ml_drift", { cache: "no-store" });
+      if (!r.ok) return;
+      const d = await r.json();
+      if (!d || d.error) return;
+      const t30 = d.tle_30d || {};
+      const st = String(t30.status || "NOMINAL");
+      const n = t30.n_candidates != null ? t30.n_candidates : 0;
+      const brier = t30.brier_any != null ? Number(t30.brier_any).toFixed(3) : "--";
+      const bss = t30.bss_vs_prod_climo != null ? (Number(t30.bss_vs_prod_climo) >= 0 ? "+" : "") + Number(t30.bss_vs_prod_climo).toFixed(2) : "--";
+      const bias = t30.bias_pct != null ? (Number(t30.bias_pct) >= 0 ? "+" : "") + Number(t30.bias_pct).toFixed(1) + "%" : "--";
+      const eroVerif = (d.ai_ero && d.ai_ero.verified_days_total != null) ? d.ai_ero.verified_days_total : 0;
+      let fg = "#8ce99a", bd = "rgba(140,233,154,0.35)";
+      if (st.includes("ALERT")) { fg = "#ff8787"; bd = "rgba(255,135,135,0.45)"; }
+      else if (st.includes("WATCH")) { fg = "#ffd43b"; bd = "rgba(255,212,59,0.40)"; }
+      if (mini) {
+        mini.style.borderColor = bd;
+        mini.innerHTML = `<span style="color:${fg};font-weight:700;">30d Drift: ${st}</span> &middot; Brier <b>${brier}</b> &middot; BSS <b>${bss}</b> &middot; Bias <b>${bias}</b> <span style="color:#7fa6c4;">(N=${n})</span>`;
+      }
+      if (strip) {
+        strip.innerHTML = `<b>30d ML Drift (${st}):</b> Brier ${brier} | BSS ${bss} | Bias ${bias} | TLE cases: ${n} | AI ERO verified days: ${eroVerif}`;
+      }
+    } catch (_e) {}
+  }
+
+  async function _bootSyncWn3Pill() {
+    if (window.__IS_STATIC_MODE__) return;
+    try {
+      const r = await fetch("/api/wn3_status", { cache: "no-store" });
+      if (!r.ok) return;
+      const d = await r.json();
+      const pill = document.getElementById("wn3StatusPill");
+      const box = document.getElementById("wn3Box");
+      if (d && d.active && pill) {
+        const calLbl = d.calibrator_active ? ` · CAL N=${d.calibrator_n}` : "";
+        pill.textContent = `READY${calLbl}`;
+        pill.style.background = "#1b5e20";
+        pill.style.color = "#c8e6c9";
+        if (box && (box.textContent || "").includes("Click Evaluate")) {
+          const cyc = d.latest_init_utc ? ` (Latest cycle: <b>${d.latest_init_utc}</b>)` : "";
+          box.innerHTML = `<span style="color:#8ce99a;font-weight:600;">WeatherNext 3 + Stage 2 Calibrator active</span>${cyc}.<div style="margin-top:3px;color:#9fb8ca;">Evaluate a LAT...LON, sketch a box, or load a TLE candidate to extract 0&ndash;6 hr PARDIG QPF.</div>`;
+        }
+      }
+    } catch (_e) {}
+  }
+
+  function _bootSyncVerif() {
+    if (typeof refreshTleVerification === "function") {
+      try { refreshTleVerification(false); } catch (_e) {}
+    } else if (typeof loadTleVerification === "function") {
+      try { loadTleVerification(false); } catch (_e) {}
+    }
+  }
+
+  window.refreshMlDriftGlobal = _bootSyncDrift;
+  setTimeout(() => {
+    _bootSyncDrift();
+    _bootSyncWn3Pill();
+    _bootSyncVerif();
+  }, 350);
+  setInterval(_bootSyncDrift, 300000);
+  setInterval(_bootSyncVerif, 300000);
+})();
+
 </script>
 </body>
 </html>
