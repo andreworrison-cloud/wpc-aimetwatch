@@ -625,6 +625,7 @@ details.adv-drawer > summary::-webkit-details-marker { display:none; }
               <option value="p2">Calibrated Prob &ge; 2.0&quot; (%)</option>
               <option value="aifs_p75">EC-AIFS-ENS p75 QPF (in)</option>
               <option value="aigefs_p75">NOAA AIGEFS p75 QPF (in)</option>
+          <option value="wn3_p75">WeatherNext 3 Liquid p75 (24h QPF)</option>
             </select>
           </div>
           <div>
@@ -1841,13 +1842,20 @@ async function runEvaluate(payload, forceWn3) {
       const exc = (f.ffg_3hr_min_in != null && wn.max_3hr_p90_in != null) ? (wn.max_3hr_p90_in - f.ffg_3hr_min_in).toFixed(2) : null;
       const badge = exc !== null && parseFloat(exc) >= 0
         ? `<span class="badge b-alert">EXCEEDS 3-HR FFG BY +${exc}"</span>`
-        : `<span class="badge b-ok">ACTIVE (${wn.init_utc})</span>`;
+        : `<span class="badge b-ok">LIVE (${wn.init_utc})</span>`;
+      const ph = wn.precip_phase || "";
+      const phCol = ph === "RAIN" ? "#2ea043" : (ph === "SNOW_COLD" ? "#58a6ff" : "#d29922");
+      const phTxt = ph === "RAIN" ? "RAIN" : (ph === "SNOW_COLD" ? "SNOW/COLD" : (ph ? "MIX RAIN/SNOW" : ""));
+      const phBadge = phTxt ? ` <span class="badge" style="background:${phCol}22;color:${phCol};border:1px solid ${phCol}66;">${phTxt}${wn.liquid_frac_pct != null ? " " + wn.liquid_frac_pct + "%" : ""}</span>` : "";
+      const imergLine = wn.imerg_max_3hr_p90_in != null ? `<div class="kv"><span>IMERG 3-Hr p90 (ref)</span><strong>${wn.imerg_max_3hr_p90_in}"</strong></div>` : "";
+      const t2Line = wn.t2m_p50_mean_c != null ? `<div class="kv"><span>2m Temp p50 (Mean / Min)</span><strong>${wn.t2m_p50_mean_c}&deg;C / ${wn.t2m_p50_min_c}&deg;C</strong></div>` : "";
       wnBox.innerHTML = `
-        <div style="margin-bottom:5px;">${badge}</div>
+        <div style="margin-bottom:5px;display:flex;flex-wrap:wrap;gap:4px;">${badge}${phBadge}</div>
         <div class="kv"><span>Valid Window</span><strong>${wn.valid_leads}</strong></div>
-        <div class="kv"><span>Max 1-Hr p90</span><strong>${wn.max_1hr_p90_in}"</strong></div>
+        <div class="kv"><span>Max 1-Hr p90 (PARDIG)</span><strong>${wn.max_1hr_p90_in}"</strong></div>
         <div class="kv"><span>3-Hr Mean / p75 / p90</span><strong>${wn.max_3hr_mean_in}" / ${wn.max_3hr_p75_in}" / ${wn.max_3hr_p90_in}"</strong></div>
-        <div class="kv"><span>Max 6-Hr p90</span><strong>${wn.max_6hr_p90_in}"</strong></div>`;
+        <div class="kv"><span>6-Hr Mean / p75 / p90</span><strong>${wn.max_6hr_mean_in ?? "--"}" / ${wn.max_6hr_p75_in ?? "--"}" / ${wn.max_6hr_p90_in}"</strong></div>
+        ${imergLine}${t2Line}`;
     } else {
       wnBox.innerHTML = `<span class="badge b-pend">${wn.status}</span><div style="margin-top:5px;color:#96adbe;">${wn.detail}</div>`;
     }
@@ -2535,7 +2543,18 @@ function renderTleRecommenderUI() {
     const mesoLine = (me.pwat_mm_max != null || me.mucape_max != null)
       ? `<br><b>Meso (HRRR f00):</b> PWAT ${me.pwat_mm_max ?? "--"}mm (${me.pwat_pct_max ?? "--"}%) &middot; CAPE ${me.mucape_max ?? "--"} &middot; MFC ${me.mfc850_max != null ? (me.mfc850_max >= 0 ? "+" : "") + me.mfc850_max : "--"} &middot; Corfidi ${me.corfidi_kt_min ?? "--"}kt`
       : "";
-    const flagStrip = (soilBadge || urbBadge || flashBadge || lcBadge) ? `<div class="tle-flags">${flashBadge}${lcBadge}${soilBadge}${urbBadge}</div>` : "";
+    const ws = c.wn3_stack || {};
+    const wn3Badge = ws.active ? (() => {
+      const fl = ws.agreement_flag || "ACTIVE";
+      const bg = fl === "LOCKED_IN" ? "#1b5e20" : (fl === "WN3_WETTER_SIGNAL" ? "#6d28d9" : (fl === "CAM_WETTER_UNCERTAIN" ? "#9a6700" : "#1f3a52"));
+      const fg = fl === "LOCKED_IN" ? "#c8e6c9" : (fl === "WN3_WETTER_SIGNAL" ? "#ede9fe" : (fl === "CAM_WETTER_UNCERTAIN" ? "#fff3cd" : "#cfe8ff"));
+      const lbl = fl === "LOCKED_IN" ? "WN3+CAM LOCKED" : (fl === "WN3_WETTER_SIGNAL" ? "WN3 WETTER" : (fl === "CAM_WETTER_UNCERTAIN" ? "CAM WETTER" : "WN3 ACTIVE"));
+      return `<span style="display:inline-block;padding:1px 6px;border-radius:3px;font-size:9.5px;font-weight:700;background:${bg};color:${fg};margin-right:4px;">${lbl}</span>`;
+    })() : "";
+    const wn3Line = ws.active
+      ? `<br><b>WN3 (0.1&deg; PARDIG):</b> 3h p90 ${ws.wn3_max_3hr_p90_in}" &middot; 6h p90 ${ws.wn3_max_6hr_p90_in}" &middot; &Delta;CAM ${ws.wn3_vs_cam_3h_diff_in >= 0 ? "+" : ""}${ws.wn3_vs_cam_3h_diff_in}"${ws.precip_phase ? " &middot; " + ws.precip_phase : ""}`
+      : "";
+    const flagStrip = (soilBadge || urbBadge || flashBadge || lcBadge || wn3Badge) ? `<div class="tle-flags">${wn3Badge}${flashBadge}${lcBadge}${soilBadge}${urbBadge}</div>` : "";
     const memRows = (c.members || []).map(m =>
       `<tr><td>${m.model} ${String(m.cycle).slice(-4)}Z</td><td>${m.any_pct}%</td><td>${m.con_pct}%</td><td>${m.peak_3hr_in}"</td><td>${m.max_ffg_pct}%</td></tr>`
     ).join("");
@@ -2551,9 +2570,9 @@ function renderTleRecommenderUI() {
           <div class="tle-mini-box"><div class="l">FFE</div><div class="v" style="color:${ms.mean_ffe_pct>=14?'#ff66ff':'#dce8f2'};">${ms.mean_ffe_pct}%</div><div class="s">p75 ${ms.p75_ffe_pct}%</div></div>
         </div>
         <div class="tle-meta-line">
-          <b>ML &ge;37% Support:</b> ${ms.any_support}/${c.n_members} (HRRR ${ms.hrrr_support} &middot; RRFS ${ms.rrfs_support})<br>
+          <b>ML &ge;37% Support:</b> ${ms.any_support}/${c.n_members} (HRRR ${ms.hrrr_support} &middot; RRFS ${ms.rrfs_support}${ms.wn3_support && ms.wn3_support !== "0/0" ? " &middot; WN3 " + ms.wn3_support : ""})<br>
           <b>QPF (Med 0.1&deg;):</b> 1h ${qs.med_peak_1hr_in}" &middot; 3h ${qs.med_peak_3hr_in}" &middot; 6h ${qs.med_total_max_in}" &middot; <b>FFG ${qs.med_ffg_pct}%</b><br>
-          <b>Obs MRMS 3h:</b> ${qs.mrms_3hr_max_in}" &middot; <b>CPC 7d:</b> ${c.cpc_ant_7d_in}" &middot; <b>Center:</b> ${c.centroid[0]}N, ${c.centroid[1]}W${mesoLine}
+          <b>Obs MRMS 3h:</b> ${qs.mrms_3hr_max_in}" &middot; <b>CPC 7d:</b> ${c.cpc_ant_7d_in}" &middot; <b>Center:</b> ${c.centroid[0]}N, ${c.centroid[1]}W${mesoLine}${wn3Line}
         </div>
         ${flagStrip}
         <div class="row" style="margin-top:5px;">
@@ -2647,7 +2666,7 @@ syncScarsVisibility();
   if (!box || !pill || typeof MutationObserver === "undefined") return;
   const syncPill = () => {
     const t = (box.textContent || "").toUpperCase();
-    if (t.includes("READY") || t.includes("LIVE") || t.includes("AVAILABLE")) {
+    if (t.includes("READY") || t.includes("LIVE") || t.includes("AVAILABLE") || t.includes("ACTIVE") || t.includes("EXCEEDS")) {
       pill.textContent = "LIVE";
       pill.style.background = "#1b5e20";
       pill.style.color = "#c8e6c9";
