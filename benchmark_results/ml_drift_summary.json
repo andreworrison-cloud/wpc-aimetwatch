@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-22T18:14:23Z",
+  "updated_utc": "2026-12-22T18:37:38Z",
   "tle_7d": {
     "status": "COLLECTING",
     "n_candidates": 2,
@@ -97,7 +97,7 @@
     ]
   },
   "ai_ero": {
-    "archived_snapshots": 105,
+    "archived_snapshots": 110,
     "verified_days_total": 55,
     "by_lead_day": {
       "D1": {
