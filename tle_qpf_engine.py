@@ -23,6 +23,31 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import eccodes
+import threading as _thr_ec
+
+# Serialize libeccodes C Flex/Bison calls process-wide across all imported helper modules
+if not getattr(eccodes, "_wpc_rlock_patched", False):
+    _EC_GLOBAL_RLOCK = _thr_ec.RLock()
+    def _wrap_ec_fn(fn):
+        def _locked(*args, **kwargs):
+            with _EC_GLOBAL_RLOCK:
+                return fn(*args, **kwargs)
+        _locked.__name__ = getattr(fn, "__name__", "eccodes_fn")
+        return _locked
+    import sys as _sys_ec
+    for _mod_name in ("eccodes", "gribapi", "gribapi.gribapi"):
+        _m = _sys_ec.modules.get(_mod_name)
+        if _m is None:
+            continue
+        for _attr in dir(_m):
+            if _attr.startswith(("codes_", "grib_")):
+                _obj = getattr(_m, _attr, None)
+                if callable(_obj):
+                    try:
+                        setattr(_m, _attr, _wrap_ec_fn(_obj))
+                    except Exception:
+                        pass
+    eccodes._wpc_rlock_patched = True
 import numpy as np
 import requests
 from scipy import ndimage
@@ -1261,7 +1286,7 @@ def _evaluate_window(
 
         # Score EVERY TLE member individually through Stage 2 v3.0 (no QPF smearing!)
         any_probs, con_probs, ffe_probs = [], [], []
-        hrrr_any, rrfs_any = [], []
+        hrrr_any, rrfs_any, wn3_any = [], [], []
         m_p1s, m_p3s, m_p6maxs, m_p6means, m_a1s, m_ffg_rats = [], [], [], [], [], []
         member_rows: List[Dict[str, Any]] = []
 
@@ -1312,8 +1337,10 @@ def _evaluate_window(
             ffe_probs.append(pf)
             if mem["model"] == "HRRR":
                 hrrr_any.append(pa)
-            else:
+            elif mem["model"] == "RRFS":
                 rrfs_any.append(pa)
+            elif mem["model"] == "WN3":
+                wn3_any.append(pa)
             m_p1s.append(pk1)
             m_p3s.append(pk3)
             m_p6maxs.append(t_max)
@@ -1384,6 +1411,7 @@ def _evaluate_window(
         n_ffe_sup = sum(1 for v in ffe_probs if v >= THR_FFE)
         hrrr_sup = sum(1 for v in hrrr_any if v >= THR_ANY)
         rrfs_sup = sum(1 for v in rrfs_any if v >= THR_ANY)
+        wn3_sup = sum(1 for v in wn3_any if v >= THR_ANY)
 
         py_idx, px_idx = np.where(pmask)
         h_cores, r_cores = [], []
@@ -1394,7 +1422,7 @@ def _evaluate_window(
                 clat, clon = float(LAT_CENTERS[py_idx[k_max]]), float(LON_CENTERS[px_idx[k_max]])
                 if mem["model"] == "HRRR":
                     h_cores.append((clat, clon))
-                else:
+                elif mem["model"] == "RRFS":
                     r_cores.append((clat, clon))
         spread_km, axis_dir = 0.0, ""
         if len(h_cores) >= 2 and len(r_cores) >= 2:
@@ -1522,7 +1550,7 @@ def _evaluate_window(
                 "p75_total_max_in": round(float(np.percentile(m_p6maxs, 75)), 2),
             }
             _ml_tmp = {"mean_any_pct": round(mean_any, 1), "mean_con_pct": round(mean_con, 1), "mean_ffe_pct": round(mean_ffe, 1)}
-            wn3_stack_info = _wn3s.evaluate_candidate_wn3_stack(poly, _qpf_tmp, _ml_tmp, mw_mod=mw_mod, is_historical=(hist_alerts is not None))
+            wn3_stack_info = _wn3s.evaluate_candidate_wn3_stack(poly, _qpf_tmp, _ml_tmp, mw_mod=mw_mod, is_historical=(hist_alerts is not None), valid_start_utc=start_dt, window_hours=6)
         except Exception:
             wn3_stack_info = {"status": "DORMANT", "active": False}
 
@@ -1581,6 +1609,7 @@ def _evaluate_window(
                     "ffe_support": n_ffe_sup,
                     "hrrr_support": f"{hrrr_sup}/{len(hrrr_any)}",
                     "rrfs_support": f"{rrfs_sup}/{len(rrfs_any)}",
+                    "wn3_support": f"{wn3_sup}/{len(wn3_any)}",
                     "age_weighted": True,
                     "shap_drivers": cand_shap_primary,
                 },
@@ -1637,6 +1666,7 @@ def _evaluate_window(
         "n_members": n_mem,
         "n_hrrr": sum(1 for m in members if m["model"] == "HRRR"),
         "n_rrfs": sum(1 for m in members if m["model"] == "RRFS"),
+        "n_wn3": sum(1 for m in members if m["model"] == "WN3"),
         "candidates": candidates,
         "heatmap_cells": heatmap_cells,
     }
@@ -1699,7 +1729,7 @@ def run_tle_recommender(
 
     # 1. Parallel discovery of HRRR/RRFS cycles + WPC 5km FFG + MRMS + HRRR Soil + NLCD Urban (+ hist alerts)
     hist_t = t0_utc if is_historical else None
-    with ThreadPoolExecutor(max_workers=10) as ex:
+    with ThreadPoolExecutor(max_workers=11) as ex:
         f_hrrr = ex.submit(_discover_cycles, "HRRR", t0_utc, 6)
         f_rrfs = ex.submit(_discover_cycles, "RRFS", t0_utc, 6)
         f_ffg = ex.submit(fetch_live_wpc_ffg_0p1, hist_t)
@@ -1710,6 +1740,15 @@ def run_tle_recommender(
         f_flash = ex.submit(_safe_fetch_mrms_flash, hist_t)
         f_henv = ex.submit(_safe_fetch_hrrr_env, hist_t)
         f_lc = ex.submit(_safe_fetch_lightningcast, hist_t)
+        def _safe_wn3_tle():
+            if is_historical:
+                return {"active": False, "members_0_6": [], "members_6_12": [], "note": "Historical"}
+            try:
+                import wn3_engine as _w3e
+                return _w3e.fetch_wn3_tle_members(t0_utc, verbose=verbose)
+            except Exception as _exc:
+                return {"active": False, "members_0_6": [], "members_6_12": [], "note": str(_exc)[:100]}
+        f_wn3 = ex.submit(_safe_wn3_tle)
         hrrr_cycles = f_hrrr.result()
         rrfs_cycles = f_rrfs.result()
         ffg = f_ffg.result()
@@ -1720,6 +1759,7 @@ def run_tle_recommender(
         flash_res = f_flash.result()
         hrrr_env = f_henv.result()
         lc_res = f_lc.result()
+        wn3_tle = f_wn3.result()
 
     all_cycles = hrrr_cycles + rrfs_cycles
     if verbose:
@@ -1782,6 +1822,10 @@ def run_tle_recommender(
             if all(g is not None for g in k1):
                 members_6_12.append({"model": c["model"], "cycle_id": c["cycle_id"], "lag_h": int(c.get("lag_h", 0)), "hourly": np.stack(k1, axis=0)})
 
+    if wn3_tle.get("active"):
+        members_0_6.extend(wn3_tle.get("members_0_6") or [])
+        members_6_12.extend(wn3_tle.get("members_6_12") or [])
+
     # 4. Reuse caller's metwatch_web module when imported from server (avoids double model load)
     if mw_mod is None:
         import metwatch_web as mw
@@ -1843,6 +1887,8 @@ def run_tle_recommender(
             "lightningcast_ok": bool(lc_res.get("ok")),
             "lightningcast_utc": next(iter((lc_res.get("timestamps") or {}).values()), "Unavailable"),
             "lightningcast_count": int(lc_res.get("feature_count", 0)),
+            "wn3_active": bool(wn3_tle.get("active")),
+            "wn3_init_utc": wn3_tle.get("init_utc", "Unavailable"),
         },
         "lightningcast_geojson": lc_res.get("geojson") if lc_res.get("ok") else {"type": "FeatureCollection", "features": []},
         "windows": {
@@ -1860,7 +1906,7 @@ def run_tle_recommender(
             cands = w["candidates"]
             print(
                 f"  [{w['label']} | {w['valid_start_utc']} -> {w['valid_end_utc']} | "
-                f"{w['n_members']} members ({w['n_hrrr']} HRRR + {w['n_rrfs']} RRFS)] "
+                f"{w['n_members']} members ({w['n_hrrr']} HRRR + {w['n_rrfs']} RRFS" + (f" + {w.get('n_wn3', 0)} WN3" if w.get("n_wn3", 0) else "") + ")] "
                 f"Heatmap cells={len(w['heatmap_cells'])} | Candidates={len(cands)}"
             )
             for c in cands[:5]:
@@ -1868,7 +1914,7 @@ def run_tle_recommender(
                 print(
                     f"    #{c['rank']} [{c['rec_label']:15s}] {c['ufvs_domain']:18s} ({c['centroid'][0]}N, {c['centroid'][1]}W) | "
                     f"ML Any={ms['mean_any_pct']}% (p75 {ms['p75_any_pct']}%) Con+={ms['mean_con_pct']}% FFE={ms['mean_ffe_pct']}% | "
-                    f"Sup={ms['any_support']}/{c['n_members']} (H:{ms['hrrr_support']} R:{ms['rrfs_support']}) | "
+                    f"Sup={ms['any_support']}/{c['n_members']} (H:{ms['hrrr_support']} R:{ms['rrfs_support']}" + (f" W:{ms['wn3_support']}" if ms.get("wn3_support", "0/0") != "0/0" else "") + ") | "
                     f"3h={qs['med_peak_3hr_in']}\" 6h={qs['med_total_max_in']}\" FFG={qs['med_ffg_pct']:.0f}% | "
                     f"MRMS3h={qs['mrms_3hr_max_in']}\" | {c['mpd_status']}"
                 )

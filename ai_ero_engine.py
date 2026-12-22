@@ -1085,7 +1085,7 @@ def _extract_focus_corridors(
     return areas[:5]
 
 
-def run_ai_ero_scan() -> Dict[str, Any]:
+def run_ai_ero_scan(use_wn3: bool = True) -> Dict[str, Any]:
     t0 = time.time()
     now_utc = datetime.now(timezone.utc)
     shift_phase, shift_note, lead_cyc, ero_days = _determine_wpc_shift_and_days(now_utc)
@@ -1195,6 +1195,14 @@ def run_ai_ero_scan() -> Dict[str, Any]:
             if arr is not None:
                 aigfs_cum[dt] = arr
 
+    wn3_ero = {"active": False, "days": {}}
+    if use_wn3:
+        try:
+            import wn3_engine as _w3e
+            wn3_ero = _w3e.fetch_wn3_synoptic_ero_5day(ero_days, verbose=True)
+        except Exception as _w3_exc:
+            print(f"  WeatherNext 3 Synoptic: skipped ({str(_w3_exc)[:90]})")
+
     # 2. Compute ERO First-Guess, FFW Proxy Prob, and MPD Need Score per Day
     ari5_grid, slope_grid, dz_dx, dz_dy = _load_static_ari_slope()
     ari5_thr_grid = np.where(land, ari5_grid, 999.0)[None, :, :] if ari5_grid is not None else None
@@ -1271,8 +1279,44 @@ def run_ai_ero_scan() -> Dict[str, Any]:
             ex = land[None, :, :] & (cube >= 1.50) & ((cube * 1.15) >= ari5_thr_grid)
             return np.mean(ndimage.maximum_filter(ex.astype(np.uint8), size=(1, 3, 3)), axis=0).astype(np.float32)
 
+        wn3_d = (wn3_ero.get("days") or {}).get(s_dt) if wn3_ero.get("active") else None
+        # Apply WN3 T2m liquid-rain phase mask (floor 0.15 for mixed/melt uncertainty) to prevent pure snow EROs
+        rain_gate = None
+        if wn3_d is not None and "rain_frac" in wn3_d:
+            rf = np.clip(wn3_d["rain_frac"], 0.0, 1.0).astype(np.float32)
+            rain_gate = np.where(rf >= 0.70, 1.0, np.clip(0.15 + 0.85 * (rf / 0.70), 0.15, 1.0)).astype(np.float32)
+
+        def _wn3_quantile_nb_prob(q50: np.ndarray, q75: np.ndarray, q90: np.ndarray, thr_2d: np.ndarray, scale: float = 1.15, deluge: float = 4.75) -> np.ndarray:
+            n50 = ndimage.maximum_filter(np.where(land, q50, 0.0), size=3)
+            n75 = ndimage.maximum_filter(np.where(land, q75, 0.0), size=3)
+            n90 = ndimage.maximum_filter(np.where(land, q90, 0.0), size=3)
+            t_eff = np.minimum(thr_2d / scale, deluge)
+            p = np.zeros((NY, NX), dtype=np.float32)
+            # Continuous exceedance probability across p50 / p75 / p90
+            m_hi = land & (n50 >= t_eff)
+            p = np.where(m_hi, np.clip(0.50 + 0.45 * np.clip((n50 - t_eff) / np.maximum(t_eff, 0.5), 0.0, 1.0), 0.50, 0.95), p)
+            m_mid = land & (~m_hi) & (n75 >= t_eff)
+            p = np.where(m_mid, 0.25 + 0.25 * np.clip((n75 - t_eff) / np.maximum(n75 - n50, 0.10), 0.0, 1.0), p)
+            m_lo = land & (~m_hi) & (~m_mid) & (n90 >= t_eff)
+            p = np.where(m_lo, 0.10 + 0.15 * np.clip((n90 - t_eff) / np.maximum(n90 - n75, 0.10), 0.0, 1.0), p)
+            m_tail = land & (~m_hi) & (~m_mid) & (~m_lo) & (n90 >= 0.80 * t_eff) & (n90 >= 0.75)
+            p = np.where(m_tail, 0.10 * np.clip((n90 - 0.80 * t_eff) / np.maximum(0.20 * t_eff, 0.10), 0.0, 1.0), p)
+            return np.where(land, p, 0.0).astype(np.float32)
+
         pa_nb = _nb_ffg24_prob(aifs_24)
         pg_nb = _nb_ffg24_prob(aigefs_24)
+        if rain_gate is not None:
+            pa_nb = (pa_nb * rain_gate).astype(np.float32)
+            pg_nb = (pg_nb * rain_gate).astype(np.float32)
+        pw_nb = None
+        pw_ffg6_nb = None
+        if wn3_d is not None:
+            thr_2d = win_thr_grid[0]
+            if ari5_thr_grid is not None:
+                thr_2d = np.minimum(thr_2d, np.maximum(1.75, ari5_thr_grid[0]))
+            pw_nb = _wn3_quantile_nb_prob(wn3_d["q24_p50_liq"], wn3_d["q24_p75_liq"], wn3_d["q24_p90_liq"], thr_2d, scale=1.15, deluge=win_deluge)
+            q6_p50_est = np.maximum(0.0, wn3_d["max6_p75_liq"] * 0.75)
+            pw_ffg6_nb = _wn3_quantile_nb_prob(q6_p50_est, wn3_d["max6_p75_liq"], wn3_d["max6_p90_liq"], thr6_grid[0], scale=1.22, deluge=3.25)
         pa_ari5 = _nb_ari5_prob(aifs_24)
         pg_ari5 = _nb_ari5_prob(aigefs_24)
         ari5_prob_pct = (100.0 * (0.50 * pa_ari5 + 0.50 * pg_ari5 if (aifs_24 is not None and aigefs_24 is not None) else np.maximum(pa_ari5, pg_ari5))).astype(np.float32)
@@ -1303,8 +1347,13 @@ def run_ai_ero_scan() -> Dict[str, Any]:
                 np.clip(np.percentile(aifs_24, 75, axis=0) / 1.25, 0.0, 1.0),
             ).astype(np.float32)
             anchor_w = np.clip(0.15 + 0.85 * np.clip(ndimage.gaussian_filter(aifs_sig, sigma=0.8) / 0.30, 0.0, 1.0), 0.15, 1.0)
-            cal_ero_raw = 100.0 * (0.50 * pa_nb + 0.50 * (pg_nb * anchor_w))
-            ffw_raw = 100.0 * (0.58 * (p_ffg6_nb * anchor_w) + 0.42 * (cal_ero_raw / 100.0) * flash_factor)
+            if pw_nb is not None and pw_ffg6_nb is not None:
+                cal_ero_raw = 100.0 * (0.40 * pa_nb + 0.35 * (pg_nb * anchor_w) + 0.25 * pw_nb)
+                p6_combo = 0.65 * (p_ffg6_nb * anchor_w) + 0.35 * pw_ffg6_nb
+                ffw_raw = 100.0 * (0.58 * p6_combo + 0.42 * (cal_ero_raw / 100.0) * flash_factor)
+            else:
+                cal_ero_raw = 100.0 * (0.50 * pa_nb + 0.50 * (pg_nb * anchor_w))
+                ffw_raw = 100.0 * (0.58 * (p_ffg6_nb * anchor_w) + 0.42 * (cal_ero_raw / 100.0) * flash_factor)
             train_gated = train_prob * anchor_w
             cal_p1 = 0.65 * a1 + 0.35 * g1
             cal_p2 = 0.55 * a2 + 0.45 * (g2 * anchor_w)
@@ -1364,6 +1413,7 @@ def run_ai_ero_scan() -> Dict[str, Any]:
             ),
             "aifs_p75": _extract_smooth_nested_tiers(aifs_p75_2d, land, land_clip, qpf_tiers, halo_deg=0.055, min_area=0.08),
             "aigefs_p75": _extract_smooth_nested_tiers(aigefs_p75_2d, land, land_clip, qpf_tiers, halo_deg=0.055, min_area=0.08),
+            "wn3_p75": _extract_smooth_nested_tiers(np.where(land, wn3_d["q24_p75_liq"], 0.0).astype(np.float32) if wn3_d is not None else np.zeros((NY, NX), dtype=np.float32), land, land_clip, qpf_tiers, halo_deg=0.055, min_area=0.08),
         }
         corridors = _extract_focus_corridors(
             prob_sm, ffw_prob_sm, mpd_grid, max6_p75_grid, train_prob_pct,

@@ -155,6 +155,8 @@ def compute_cam_wn3_agreement(
         "wn3_vs_cam_3h_ratio": ratio3,
         "wn3_cam_agreement_score": agree,
         "agreement_flag": flag,
+        "liquid_frac_pct": wn3_data.get("liquid_frac_pct"),
+        "precip_phase": wn3_data.get("precip_phase"),
     }
 
 
@@ -164,6 +166,8 @@ def evaluate_candidate_wn3_stack(
     ml_summary: Dict[str, Any],
     mw_mod: Any = None,
     is_historical: bool = False,
+    valid_start_utc: Any = None,
+    window_hours: int = 6,
 ) -> Dict[str, Any]:
     """
     Safe candidate hook for tle_qpf_engine.py.
@@ -175,7 +179,7 @@ def evaluate_candidate_wn3_stack(
         return {"status": "PENDING", "active": False, "note": _PROBE_CACHE.get("note", "Waiting on allowlist")}
 
     try:
-        wn3 = mw_mod.check_weathernext3_qpf(poly)
+        wn3 = mw_mod.check_weathernext3_qpf(poly, valid_start_utc=valid_start_utc, window_hours=window_hours)
     except Exception as exc:
         return {"status": "ERROR", "active": False, "note": str(exc)[:100]}
 

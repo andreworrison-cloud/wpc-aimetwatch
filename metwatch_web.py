@@ -94,6 +94,10 @@ NIFC_URL = "https://services3.arcgis.com/T4QMspbfLg3qTGWY/arcgis/rest/services/W
 
 BENCHMARK_DIR = Path("benchmark_results")
 _WN3_STATUS: Dict[str, Any] = {"checked_at": 0.0, "active": False, "note": "Not checked yet"}
+_WN3_DS_CACHE: Dict[str, Any] = {"opened_at": 0.0, "prefix": None, "init_dt": None, "ds": None}
+_WN3_SLAB_LOCK = threading.Lock()
+_WN3_SLAB_CACHE: Dict[str, Any] = {"init_tag": None, "init_dt": None, "data": None}
+_WN3_CACHE_DIR = Path("grib_cache") / "wn3"
 
 
 # ---------------------------------------------------------------------------
@@ -301,78 +305,288 @@ def check_nifc_burn_scars(poly: Polygon, min_acres: float = 500.0) -> Dict[str, 
         return {"count": 0, "top_scars": [], "error": str(exc), "geojson": {"type": "FeatureCollection", "features": []}}
 
 
-def check_weathernext3_qpf(poly: Polygon, force_recheck: bool = False) -> Dict[str, Any]:
+def _load_or_build_wn3_conus_slab(init_dt: datetime, ds: Any) -> Optional[Dict[str, Any]]:
+    """Loads or builds a compressed CONUS 0.1-deg (+1h..+24h) slab for sub-10ms polygon queries."""
+    init_tag = init_dt.strftime("%Y%m%d_%H")
+    with _WN3_SLAB_LOCK:
+        if _WN3_SLAB_CACHE.get("init_tag") == init_tag and _WN3_SLAB_CACHE.get("data") is not None:
+            return _WN3_SLAB_CACHE["data"]
+
+        _WN3_CACHE_DIR.mkdir(parents=True, exist_ok=True)
+        npz_path = _WN3_CACHE_DIR / f"wn3_conus_0p1_{init_tag}Z.npz"
+        if npz_path.exists():
+            try:
+                with np.load(npz_path, allow_pickle=False) as z:
+                    slab = {k: z[k] for k in z.files}
+                    slab["base_var"] = str(slab["base_var"].item()) if "base_var" in slab else "experimental_tp_1hr"
+                _WN3_SLAB_CACHE.update({"init_tag": init_tag, "init_dt": init_dt, "data": slab})
+                return slab
+            except Exception:
+                try:
+                    npz_path.unlink(missing_ok=True)
+                except Exception:
+                    pass
+
+        lat_c = "lat_0p1" if "lat_0p1" in ds.coords else ("lat" if "lat" in ds.coords else "latitude")
+        lon_c = "lon_0p1" if "lon_0p1" in ds.coords else ("lon" if "lon" in ds.coords else "longitude")
+        use_360 = bool(float(ds[lon_c].max()) > 180.0)
+        lat_asc = bool(float(ds[lat_c][0]) < float(ds[lat_c][-1]))
+        lat_sl = slice(22.0, 52.0) if lat_asc else slice(52.0, 22.0)
+        lon_sl = slice(230.0, 298.0) if use_360 else slice(-130.0, -62.0)
+
+        base = "experimental_tp_1hr" if "experimental_tp_1hr_p90" in ds.data_vars else "total_precipitation_1hr"
+        want_vars = [
+            v for v in (
+                f"{base}_mean",
+                f"{base}_p50",
+                f"{base}_p75",
+                f"{base}_p90",
+                "imerg_tp_1hr_p90",
+                "temperature_2m_p50",
+            )
+            if v in ds.data_vars
+        ]
+        n_slab_leads = min(24, int(ds.sizes.get("lead_time", 48)))
+        sub = ds[want_vars].sel({lat_c: lat_sl, lon_c: lon_sl}).isel(lead_time=slice(0, n_slab_leads)).load()
+
+        lats_1d = np.asarray(sub[lat_c].values, dtype=np.float32)
+        lons_raw = np.asarray(sub[lon_c].values, dtype=np.float32)
+        lons_wgs = (((lons_raw + 180.0) % 360.0) - 180.0).astype(np.float32) if use_360 else lons_raw
+
+        save_dict: Dict[str, Any] = {
+            "lats": lats_1d,
+            "lons_wgs": lons_wgs,
+            "base_var": np.array(base),
+        }
+        for vn in want_vars:
+            save_dict[vn] = np.asarray(sub[vn].values, dtype=np.float32)
+
+        tmp_npz = _WN3_CACHE_DIR / f".tmp_{init_tag}_{int(time.time() * 1000)}.npz"
+        try:
+            np.savez(tmp_npz, **save_dict)
+            tmp_npz.replace(npz_path)
+            # Prune older cached slabs, keeping the 3 most recent hourly cycles
+            old_slabs = sorted(_WN3_CACHE_DIR.glob("wn3_conus_0p1_*Z.npz"), reverse=True)
+            for old_f in old_slabs[3:]:
+                old_f.unlink(missing_ok=True)
+        except Exception:
+            tmp_npz.unlink(missing_ok=True)
+
+        slab_mem = dict(save_dict)
+        slab_mem["base_var"] = base
+        _WN3_SLAB_CACHE.update({"init_tag": init_tag, "init_dt": init_dt, "data": slab_mem})
+        return slab_mem
+
+
+def check_weathernext3_qpf(
+    poly: Polygon,
+    force_recheck: bool = False,
+    valid_start_utc: Optional[datetime] = None,
+    window_hours: int = 6,
+) -> Dict[str, Any]:
+    from shapely.geometry import Point
+    from shapely.prepared import prep
+
     now_ts = time.time()
     if not force_recheck and (now_ts - _WN3_STATUS["checked_at"] < 600) and not _WN3_STATUS["active"]:
         return {"status": "PENDING", "detail": _WN3_STATUS["note"]}
 
-    try:
-        probe = obstore.store.GCSStore(
-            bucket="weathernext3_statistics_spatial",
-            prefix="weathernext_3_0_0_statistics/zarr",
-        )
-        probe.list_with_delimiter()
-        _WN3_STATUS.update({"checked_at": now_ts, "active": True, "note": "Allowlist active"})
-    except Exception as exc:
-        msg = str(exc)
-        note = "Waiting on Google WeatherNext 3 allowlist (HTTP 403)" if ("403" in msg or "Forbidden" in msg) else msg[:140]
-        _WN3_STATUS.update({"checked_at": now_ts, "active": False, "note": note})
-        return {"status": "PENDING", "detail": note}
-
     now_utc = datetime.now(timezone.utc).replace(minute=0, second=0, microsecond=0)
-    chosen_prefix, init_dt = None, None
-    for lag_h in range(7, 22):
-        cand_dt = now_utc - timedelta(hours=lag_h)
-        year_dir = f"{cand_dt.year}_to_present" if cand_dt.year >= 2026 else str(cand_dt.year)
-        pref = f"weathernext_3_0_0_statistics/zarr/{year_dir}/{cand_dt.strftime('%Y%m%d_%H')}hr_01_preds/predictions.zarr"
+    ds = None
+    init_dt = None
+
+    if (
+        not force_recheck
+        and _WN3_DS_CACHE.get("ds") is not None
+        and (now_ts - float(_WN3_DS_CACHE.get("opened_at", 0.0)) < 600.0)
+    ):
+        ds = _WN3_DS_CACHE["ds"]
+        init_dt = _WN3_DS_CACHE["init_dt"]
+    else:
         try:
-            st = obstore.store.GCSStore(bucket="weathernext3_statistics_spatial", prefix=pref)
-            obstore.head(st, "zarr.json")
-            chosen_prefix, init_dt = pref, cand_dt
-            break
-        except Exception:
-            continue
+            probe = obstore.store.GCSStore(
+                bucket="weathernext3_statistics_spatial",
+                prefix="weathernext_3_0_0_statistics/zarr",
+            )
+            probe.list_with_delimiter()
+            _WN3_STATUS.update({"checked_at": now_ts, "active": True, "note": "Allowlist active"})
+        except Exception as exc:
+            msg = str(exc)
+            note = (
+                "Waiting on Google WeatherNext 3 allowlist (HTTP 403)"
+                if ("403" in msg or "Forbidden" in msg)
+                else msg[:140]
+            )
+            _WN3_STATUS.update({"checked_at": now_ts, "active": False, "note": note})
+            return {"status": "PENDING", "detail": note}
 
-    if not chosen_prefix or not init_dt:
-        return {"status": "ACTIVE_NO_RECENT_RUN", "detail": "Allowlist active, no run found in last 22h."}
+        chosen_prefix = None
+        for lag_h in range(4, 24):
+            cand_dt = now_utc - timedelta(hours=lag_h)
+            year_dir = f"{cand_dt.year}_to_present" if cand_dt.year >= 2026 else str(cand_dt.year)
+            pref = f"weathernext_3_0_0_statistics/zarr/{year_dir}/{cand_dt.strftime('%Y%m%d_%H')}hr_01_preds/predictions.zarr"
+            try:
+                st = obstore.store.GCSStore(bucket="weathernext3_statistics_spatial", prefix=pref)
+                obstore.head(st, "zarr.json")
+                chosen_prefix, init_dt = pref, cand_dt
+                break
+            except Exception:
+                continue
 
-    st = obstore.store.GCSStore(bucket="weathernext3_statistics_spatial", prefix=chosen_prefix)
-    ds = xr.open_zarr(zarr.storage.ObjectStore(st), chunks={})
-    start_lead = max(1, int((now_utc - init_dt).total_seconds() // 3600))
-    end_lead = start_lead + 6
+        if not chosen_prefix or init_dt is None:
+            return {"status": "ACTIVE_NO_RECENT_RUN", "detail": "Allowlist active, no run found in last 24h."}
+
+        if _WN3_DS_CACHE.get("prefix") == chosen_prefix and _WN3_DS_CACHE.get("ds") is not None:
+            ds = _WN3_DS_CACHE["ds"]
+            _WN3_DS_CACHE["opened_at"] = now_ts
+        else:
+            st = obstore.store.GCSStore(bucket="weathernext3_statistics_spatial", prefix=chosen_prefix)
+            ds = xr.open_zarr(zarr.storage.ObjectStore(st), chunks={})
+            _WN3_DS_CACHE.update({"opened_at": now_ts, "prefix": chosen_prefix, "init_dt": init_dt, "ds": ds})
+
+    t_start = valid_start_utc.astimezone(timezone.utc) if isinstance(valid_start_utc, datetime) else now_utc
+    n_leads = int(ds.sizes.get("lead_time", 48))
+    win_h = max(1, int(window_hours))
+    diff_h = max(0, int(round((t_start - init_dt).total_seconds() / 3600.0)))
+    if diff_h >= n_leads:
+        return {
+            "status": "OUT_OF_RANGE",
+            "init_utc": init_dt.strftime("%Y-%m-%dT%H:00Z"),
+            "detail": f"Requested window +{diff_h}h exceeds +{n_leads}h hourly horizon.",
+        }
+    idx_start = diff_h
+    idx_end = min(n_leads, idx_start + win_h)
+    lead_lo_h = idx_start
+    lead_hi_h = idx_end
 
     minx, miny, maxx, maxy = poly.bounds
-    lon_min, lon_max = minx % 360.0, maxx % 360.0
-    lat_c = "lat" if "lat" in ds.coords else "latitude"
-    lon_c = "lon" if "lon" in ds.coords else "longitude"
-    lat_slice = slice(maxy, miny) if ds[lat_c][0] > ds[lat_c][-1] else slice(miny, maxy)
+    pad = 0.12
+    in_conus = (miny >= 22.2 and maxy <= 51.8 and minx >= -129.8 and maxx <= -62.2)
 
+    arrays: Dict[str, np.ndarray] = {}
+    cache_mode = "ZARR_DIRECT"
     base = "experimental_tp_1hr" if "experimental_tp_1hr_p90" in ds.data_vars else "total_precipitation_1hr"
-    sub = ds[[f"{base}_mean", f"{base}_p75", f"{base}_p90"]].sel(
-        {lat_c: lat_slice, lon_c: slice(lon_min, lon_max)}
-    ).isel(lead_time=slice(start_lead - 1, end_lead - 1)).load()
 
-    m2in = 39.3701
-    mean_a = sub[f"{base}_mean"].values * m2in
-    p75_a = sub[f"{base}_p75"].values * m2in
-    p90_a = sub[f"{base}_p90"].values * m2in
+    slab = _load_or_build_wn3_conus_slab(init_dt, ds) if (in_conus and idx_end <= 24) else None
+    if slab is not None and f"{slab['base_var']}_p90" in slab and idx_end <= int(slab[f"{slab['base_var']}_p90"].shape[0]):
+        base = slab["base_var"]
+        all_lats = slab["lats"]
+        all_lons = slab["lons_wgs"]
+        iy = np.where((all_lats >= miny - pad) & (all_lats <= maxy + pad))[0]
+        ix = np.where((all_lons >= minx - pad) & (all_lons <= maxx + pad))[0]
+        if len(iy) == 0:
+            iy = np.array([int(np.argmin(np.abs(all_lats - 0.5 * (miny + maxy))))])
+        if len(ix) == 0:
+            ix = np.array([int(np.argmin(np.abs(all_lons - 0.5 * (minx + maxx))))])
+        lats_1d = all_lats[iy].astype(float)
+        lons_wgs = all_lons[ix].astype(float)
+        for vn in (f"{base}_mean", f"{base}_p50", f"{base}_p75", f"{base}_p90", "imerg_tp_1hr_p90", "temperature_2m_p50"):
+            if vn in slab:
+                arrays[vn] = np.asarray(slab[vn][idx_start:idx_end, :, :][:, iy, :][:, :, ix], dtype=float)
+        cache_mode = "CONUS_SLAB"
+    else:
+        lat_c = "lat_0p1" if "lat_0p1" in ds.coords else ("lat" if "lat" in ds.coords else "latitude")
+        lon_c = "lon_0p1" if "lon_0p1" in ds.coords else ("lon" if "lon" in ds.coords else "longitude")
+        use_360 = bool(float(ds[lon_c].max()) > 180.0)
+        lat_lo, lat_hi = max(-90.0, miny - pad), min(90.0, maxy + pad)
+        lat_asc = bool(float(ds[lat_c][0]) < float(ds[lat_c][-1]))
+        lat_slice = slice(lat_lo, lat_hi) if lat_asc else slice(lat_hi, lat_lo)
+        if use_360:
+            lon_lo = max(0.0, (minx % 360.0) - pad)
+            lon_hi = min(359.99, (maxx % 360.0) + pad)
+        else:
+            lon_lo, lon_hi = minx - pad, maxx + pad
+
+        want_vars = [v for v in (f"{base}_mean", f"{base}_p50", f"{base}_p75", f"{base}_p90", "imerg_tp_1hr_p90", "temperature_2m_p50") if v in ds.data_vars]
+        sub = ds[want_vars].sel({lat_c: lat_slice, lon_c: slice(lon_lo, lon_hi)}).isel(lead_time=slice(idx_start, idx_end)).load()
+        if sub.sizes.get(lat_c, 0) == 0 or sub.sizes.get(lon_c, 0) == 0:
+            cx = (0.5 * (minx + maxx)) % 360.0 if use_360 else 0.5 * (minx + maxx)
+            cy = 0.5 * (miny + maxy)
+            pt_ds = ds[want_vars].sel({lat_c: cy, lon_c: cx}, method="nearest").isel(lead_time=slice(idx_start, idx_end)).load()
+            sub = pt_ds.expand_dims({lat_c: [float(pt_ds[lat_c].values)], lon_c: [float(pt_ds[lon_c].values)]}).transpose("lead_time", lat_c, lon_c)
+        lats_1d = np.asarray(sub[lat_c].values, dtype=float)
+        lons_1d = np.asarray(sub[lon_c].values, dtype=float)
+        lons_wgs = ((lons_1d + 180.0) % 360.0) - 180.0 if use_360 else lons_1d
+        for vn in want_vars:
+            arrays[vn] = np.asarray(sub[vn].values, dtype=float)
+
+    p_buf = prep(poly.buffer(0.08))
+    mask2d = np.array([[p_buf.contains(Point(float(x), float(y))) for x in lons_wgs] for y in lats_1d], dtype=bool)
+    if not np.any(mask2d):
+        mask2d[:] = True
+
+    m2in = 39.3700787
+    def _masked_in(vname: str) -> np.ndarray:
+        return np.where(mask2d[None, :, :], arrays[vname] * m2in, np.nan)
+
+    def _safe_max(arr: np.ndarray) -> float:
+        return round(float(np.nanmax(arr)), 2) if np.any(np.isfinite(arr)) else 0.0
+
+    def _safe_mean(arr: np.ndarray) -> float:
+        return round(float(np.nanmean(arr)), 2) if np.any(np.isfinite(arr)) else 0.0
+
+    mean_a = _masked_in(f"{base}_mean")
+    p50_a = _masked_in(f"{base}_p50") if f"{base}_p50" in arrays else mean_a
+    p75_a = _masked_in(f"{base}_p75")
+    p90_a = _masked_in(f"{base}_p90")
 
     def max_roll3(a: np.ndarray) -> float:
         if a.shape[0] < 3:
-            return round(float(np.nanmax(np.nansum(a, axis=0))), 2)
-        return round(float(np.nanmax([np.nansum(a[i : i + 3], axis=0) for i in range(a.shape[0] - 2)])), 2)
+            tot = np.where(mask2d, np.nansum(a, axis=0), np.nan)
+            return _safe_max(tot)
+        rolls = [np.where(mask2d, np.nansum(a[i : i + 3], axis=0), np.nan) for i in range(a.shape[0] - 2)]
+        return _safe_max(np.asarray(rolls))
 
-    return {
+    tot_mean_2d = np.where(mask2d, np.nansum(mean_a, axis=0), np.nan)
+    tot_p50_2d = np.where(mask2d, np.nansum(p50_a, axis=0), np.nan)
+    tot_p75_2d = np.where(mask2d, np.nansum(p75_a, axis=0), np.nan)
+    tot_p90_2d = np.where(mask2d, np.nansum(p90_a, axis=0), np.nan)
+
+    max_3h_mean = max_roll3(mean_a)
+    max_3h_p50 = max_roll3(p50_a)
+    max_3h_p75 = max_roll3(p75_a)
+    max_3h_p90 = max_roll3(p90_a)
+    max_6h_mean = _safe_max(tot_mean_2d)
+    max_6h_p90 = _safe_max(tot_p90_2d)
+
+    out_res: Dict[str, Any] = {
         "status": "ACTIVE",
+        "cache_mode": cache_mode,
         "init_utc": init_dt.strftime("%Y-%m-%dT%H:00Z"),
-        "valid_leads": f"+{start_lead}h to +{end_lead}h",
-        "precip_head": base,
-        "max_1hr_p90_in": round(float(np.nanmax(p90_a)), 2),
-        "max_3hr_mean_in": max_roll3(mean_a),
-        "max_3hr_p75_in": max_roll3(p75_a),
-        "max_3hr_p90_in": max_roll3(p90_a),
-        "max_6hr_p90_in": round(float(np.nanmax(np.nansum(p90_a, axis=0))), 2),
+        "valid_leads": f"+{lead_lo_h}h to +{lead_hi_h}h ({t_start.strftime('%H:%MZ')}–{(t_start + timedelta(hours=idx_end - idx_start)).strftime('%H:%MZ')})",
+        "precip_head": "PARDIG (experimental_tp_1hr)" if base == "experimental_tp_1hr" else base,
+        "n_grid_cells": int(np.sum(mask2d)),
+        "max_1hr_p90_in": _safe_max(p90_a),
+        "max_3hr_mean_in": max_3h_mean,
+        "max_3hr_p50_in": max_3h_p50,
+        "max_3hr_p75_in": max_3h_p75,
+        "max_3hr_p90_in": max_3h_p90,
+        "max_6hr_mean_in": max_6h_mean,
+        "max_6hr_p50_in": _safe_max(tot_p50_2d),
+        "max_6hr_p75_in": _safe_max(tot_p75_2d),
+        "max_6hr_p90_in": max_6h_p90,
+        "areal_6hr_mean_in": _safe_mean(tot_mean_2d),
+        "area_ge_1in_pct": round(100.0 * float(np.sum(np.isfinite(tot_p90_2d) & (tot_p90_2d >= 1.0))) / max(1, int(np.sum(mask2d))), 1),
+        "area_ge_2in_pct": round(100.0 * float(np.sum(np.isfinite(tot_p90_2d) & (tot_p90_2d >= 2.0))) / max(1, int(np.sum(mask2d))), 1),
+        "active_precip_hrs": int(sum(1 for h in range(p90_a.shape[0]) if np.any(np.isfinite(p90_a[h]) & (p90_a[h] >= 0.10)))),
+        "spread_3hr_in": round(max(0.0, max_3h_p90 - max_3h_mean), 2),
+        "spread_6hr_in": round(max(0.0, max_6h_p90 - max_6h_mean), 2),
     }
+
+    if "imerg_tp_1hr_p90" in arrays:
+        out_res["imerg_max_3hr_p90_in"] = max_roll3(_masked_in("imerg_tp_1hr_p90"))
+
+    if "temperature_2m_p50" in arrays:
+        t2_c = np.where(mask2d[None, :, :], arrays["temperature_2m_p50"] - 273.15, np.nan)
+        valid_t = np.isfinite(t2_c)
+        if np.any(valid_t):
+            liq_frac = round(100.0 * float(np.mean(t2_c[valid_t] >= 0.5)), 1)
+            out_res["t2m_p50_min_c"] = round(float(np.nanmin(t2_c)), 1)
+            out_res["t2m_p50_mean_c"] = round(float(np.nanmean(t2_c)), 1)
+            out_res["liquid_frac_pct"] = liq_frac
+            out_res["precip_phase"] = "RAIN" if liq_frac >= 85.0 else ("SNOW_COLD" if liq_frac <= 20.0 else "MIX_RAIN_SNOW")
+
+    return out_res
 
 
 def fetch_live_national_layers() -> Dict[str, Any]:
@@ -1238,6 +1452,7 @@ details.adv-drawer > summary::-webkit-details-marker { display:none; }
               <option value="p2">Calibrated Prob &ge; 2.0&quot; (%)</option>
               <option value="aifs_p75">EC-AIFS-ENS p75 QPF (in)</option>
               <option value="aigefs_p75">NOAA AIGEFS p75 QPF (in)</option>
+          <option value="wn3_p75">WeatherNext 3 Liquid p75 (24h QPF)</option>
             </select>
           </div>
           <div>
@@ -2454,13 +2669,20 @@ async function runEvaluate(payload, forceWn3) {
       const exc = (f.ffg_3hr_min_in != null && wn.max_3hr_p90_in != null) ? (wn.max_3hr_p90_in - f.ffg_3hr_min_in).toFixed(2) : null;
       const badge = exc !== null && parseFloat(exc) >= 0
         ? `<span class="badge b-alert">EXCEEDS 3-HR FFG BY +${exc}"</span>`
-        : `<span class="badge b-ok">ACTIVE (${wn.init_utc})</span>`;
+        : `<span class="badge b-ok">LIVE (${wn.init_utc})</span>`;
+      const ph = wn.precip_phase || "";
+      const phCol = ph === "RAIN" ? "#2ea043" : (ph === "SNOW_COLD" ? "#58a6ff" : "#d29922");
+      const phTxt = ph === "RAIN" ? "RAIN" : (ph === "SNOW_COLD" ? "SNOW/COLD" : (ph ? "MIX RAIN/SNOW" : ""));
+      const phBadge = phTxt ? ` <span class="badge" style="background:${phCol}22;color:${phCol};border:1px solid ${phCol}66;">${phTxt}${wn.liquid_frac_pct != null ? " " + wn.liquid_frac_pct + "%" : ""}</span>` : "";
+      const imergLine = wn.imerg_max_3hr_p90_in != null ? `<div class="kv"><span>IMERG 3-Hr p90 (ref)</span><strong>${wn.imerg_max_3hr_p90_in}"</strong></div>` : "";
+      const t2Line = wn.t2m_p50_mean_c != null ? `<div class="kv"><span>2m Temp p50 (Mean / Min)</span><strong>${wn.t2m_p50_mean_c}&deg;C / ${wn.t2m_p50_min_c}&deg;C</strong></div>` : "";
       wnBox.innerHTML = `
-        <div style="margin-bottom:5px;">${badge}</div>
+        <div style="margin-bottom:5px;display:flex;flex-wrap:wrap;gap:4px;">${badge}${phBadge}</div>
         <div class="kv"><span>Valid Window</span><strong>${wn.valid_leads}</strong></div>
-        <div class="kv"><span>Max 1-Hr p90</span><strong>${wn.max_1hr_p90_in}"</strong></div>
+        <div class="kv"><span>Max 1-Hr p90 (PARDIG)</span><strong>${wn.max_1hr_p90_in}"</strong></div>
         <div class="kv"><span>3-Hr Mean / p75 / p90</span><strong>${wn.max_3hr_mean_in}" / ${wn.max_3hr_p75_in}" / ${wn.max_3hr_p90_in}"</strong></div>
-        <div class="kv"><span>Max 6-Hr p90</span><strong>${wn.max_6hr_p90_in}"</strong></div>`;
+        <div class="kv"><span>6-Hr Mean / p75 / p90</span><strong>${wn.max_6hr_mean_in ?? "--"}" / ${wn.max_6hr_p75_in ?? "--"}" / ${wn.max_6hr_p90_in}"</strong></div>
+        ${imergLine}${t2Line}`;
     } else {
       wnBox.innerHTML = `<span class="badge b-pend">${wn.status}</span><div style="margin-top:5px;color:#96adbe;">${wn.detail}</div>`;
     }
@@ -3148,7 +3370,18 @@ function renderTleRecommenderUI() {
     const mesoLine = (me.pwat_mm_max != null || me.mucape_max != null)
       ? `<br><b>Meso (HRRR f00):</b> PWAT ${me.pwat_mm_max ?? "--"}mm (${me.pwat_pct_max ?? "--"}%) &middot; CAPE ${me.mucape_max ?? "--"} &middot; MFC ${me.mfc850_max != null ? (me.mfc850_max >= 0 ? "+" : "") + me.mfc850_max : "--"} &middot; Corfidi ${me.corfidi_kt_min ?? "--"}kt`
       : "";
-    const flagStrip = (soilBadge || urbBadge || flashBadge || lcBadge) ? `<div class="tle-flags">${flashBadge}${lcBadge}${soilBadge}${urbBadge}</div>` : "";
+    const ws = c.wn3_stack || {};
+    const wn3Badge = ws.active ? (() => {
+      const fl = ws.agreement_flag || "ACTIVE";
+      const bg = fl === "LOCKED_IN" ? "#1b5e20" : (fl === "WN3_WETTER_SIGNAL" ? "#6d28d9" : (fl === "CAM_WETTER_UNCERTAIN" ? "#9a6700" : "#1f3a52"));
+      const fg = fl === "LOCKED_IN" ? "#c8e6c9" : (fl === "WN3_WETTER_SIGNAL" ? "#ede9fe" : (fl === "CAM_WETTER_UNCERTAIN" ? "#fff3cd" : "#cfe8ff"));
+      const lbl = fl === "LOCKED_IN" ? "WN3+CAM LOCKED" : (fl === "WN3_WETTER_SIGNAL" ? "WN3 WETTER" : (fl === "CAM_WETTER_UNCERTAIN" ? "CAM WETTER" : "WN3 ACTIVE"));
+      return `<span style="display:inline-block;padding:1px 6px;border-radius:3px;font-size:9.5px;font-weight:700;background:${bg};color:${fg};margin-right:4px;">${lbl}</span>`;
+    })() : "";
+    const wn3Line = ws.active
+      ? `<br><b>WN3 (0.1&deg; PARDIG):</b> 3h p90 ${ws.wn3_max_3hr_p90_in}" &middot; 6h p90 ${ws.wn3_max_6hr_p90_in}" &middot; &Delta;CAM ${ws.wn3_vs_cam_3h_diff_in >= 0 ? "+" : ""}${ws.wn3_vs_cam_3h_diff_in}"${ws.precip_phase ? " &middot; " + ws.precip_phase : ""}`
+      : "";
+    const flagStrip = (soilBadge || urbBadge || flashBadge || lcBadge || wn3Badge) ? `<div class="tle-flags">${wn3Badge}${flashBadge}${lcBadge}${soilBadge}${urbBadge}</div>` : "";
     const memRows = (c.members || []).map(m =>
       `<tr><td>${m.model} ${String(m.cycle).slice(-4)}Z</td><td>${m.any_pct}%</td><td>${m.con_pct}%</td><td>${m.peak_3hr_in}"</td><td>${m.max_ffg_pct}%</td></tr>`
     ).join("");
@@ -3164,9 +3397,9 @@ function renderTleRecommenderUI() {
           <div class="tle-mini-box"><div class="l">FFE</div><div class="v" style="color:${ms.mean_ffe_pct>=14?'#ff66ff':'#dce8f2'};">${ms.mean_ffe_pct}%</div><div class="s">p75 ${ms.p75_ffe_pct}%</div></div>
         </div>
         <div class="tle-meta-line">
-          <b>ML &ge;37% Support:</b> ${ms.any_support}/${c.n_members} (HRRR ${ms.hrrr_support} &middot; RRFS ${ms.rrfs_support})<br>
+          <b>ML &ge;37% Support:</b> ${ms.any_support}/${c.n_members} (HRRR ${ms.hrrr_support} &middot; RRFS ${ms.rrfs_support}${ms.wn3_support && ms.wn3_support !== "0/0" ? " &middot; WN3 " + ms.wn3_support : ""})<br>
           <b>QPF (Med 0.1&deg;):</b> 1h ${qs.med_peak_1hr_in}" &middot; 3h ${qs.med_peak_3hr_in}" &middot; 6h ${qs.med_total_max_in}" &middot; <b>FFG ${qs.med_ffg_pct}%</b><br>
-          <b>Obs MRMS 3h:</b> ${qs.mrms_3hr_max_in}" &middot; <b>CPC 7d:</b> ${c.cpc_ant_7d_in}" &middot; <b>Center:</b> ${c.centroid[0]}N, ${c.centroid[1]}W${mesoLine}
+          <b>Obs MRMS 3h:</b> ${qs.mrms_3hr_max_in}" &middot; <b>CPC 7d:</b> ${c.cpc_ant_7d_in}" &middot; <b>Center:</b> ${c.centroid[0]}N, ${c.centroid[1]}W${mesoLine}${wn3Line}
         </div>
         ${flagStrip}
         <div class="row" style="margin-top:5px;">
@@ -3260,7 +3493,7 @@ syncScarsVisibility();
   if (!box || !pill || typeof MutationObserver === "undefined") return;
   const syncPill = () => {
     const t = (box.textContent || "").toUpperCase();
-    if (t.includes("READY") || t.includes("LIVE") || t.includes("AVAILABLE")) {
+    if (t.includes("READY") || t.includes("LIVE") || t.includes("AVAILABLE") || t.includes("ACTIVE") || t.includes("EXCEEDS")) {
       pill.textContent = "LIVE";
       pill.style.background = "#1b5e20";
       pill.style.color = "#c8e6c9";
@@ -4931,10 +5164,17 @@ def score_stage2_prod_ml(
         p3 = max(0.0, float(wn3.get("max_3hr_p90_in", 0.0)))
         p1 = max(0.0, float(wn3.get("max_1hr_p90_in") or round(p3 * 0.55, 2)))
         tmax = max(p3, float(wn3.get("max_6hr_p90_in") or round(p3 * 1.25, 2)))
-        tmean = max(0.05, float(wn3.get("max_3hr_mean_in") or round(tmax * 0.42, 2)))
-        f1 = min(100.0, max(5.0, round(min(90.0, tmean * 38.0), 1)))
-        f2 = round(f1 * min(0.85, max(0.0, (tmax - 1.8) / max(tmax, 2.0))), 1) if tmax >= 2.0 else 0.0
-        dur = 5.0
+        tmean = max(0.0, float(wn3.get("areal_6hr_mean_in") if wn3.get("areal_6hr_mean_in") is not None else (wn3.get("max_3hr_mean_in") or 0.0)))
+        if wn3.get("area_ge_1in_pct") is not None:
+            f1 = float(wn3["area_ge_1in_pct"])
+            f2 = float(wn3.get("area_ge_2in_pct") or 0.0)
+            dur = float(max(0, min(6, int(wn3.get("active_precip_hrs") or 0))))
+        elif tmax < 0.15:
+            f1, f2, dur = 0.0, 0.0, 0.0
+        else:
+            f1 = min(100.0, round(min(90.0, tmean * 38.0), 1))
+            f2 = round(f1 * min(0.85, max(0.0, (tmax - 1.8) / max(tmax, 2.0))), 1) if tmax >= 2.0 else 0.0
+            dur = 5.0 if tmax >= 0.5 else 2.0
         pre_cnt = max(0, int(active_ffw_count))
         prior_3h = max(pre_cnt, int(prior_3h_ffw_count or 0))
         prior_mpd = max(0, int(active_mpd_count))
@@ -5036,6 +5276,128 @@ def score_stage2_prod_ml(
         "shap_drivers": _shap_info,
         **({"v3_shadow": _v3_shadow_out} if _v3_shadow_out is not None else {}),
     }
+
+
+# ---------------------------------------------------------------------------
+# Live WeatherNext 3 Forecast Calibrator (Hot-Reloading Post-Processor)
+# ---------------------------------------------------------------------------
+_WN3_CAL_WRAPPER_INSTALLED = True
+_WN3_CAL_CACHE: Dict[str, Any] = {"mtime": 0.0, "bundle": None}
+_WN3_CAL_PATH = Path("models") / "stage2_wn3_calibrator_v1.joblib"
+
+
+def _load_wn3_calibrator_bundle() -> Optional[Dict[str, Any]]:
+    if not _WN3_CAL_PATH.exists():
+        return None
+    try:
+        mt = float(_WN3_CAL_PATH.stat().st_mtime)
+        if _WN3_CAL_CACHE["bundle"] is not None and _WN3_CAL_CACHE["mtime"] == mt:
+            return _WN3_CAL_CACHE["bundle"]
+        import joblib as _jl_w3
+        b = _jl_w3.load(_WN3_CAL_PATH)
+        if isinstance(b, dict) and b.get("production_ready") and b.get("models"):
+            _WN3_CAL_CACHE.update({"mtime": mt, "bundle": b})
+            return b
+    except Exception:
+        return None
+    return None
+
+
+_score_stage2_prod_ml_raw = score_stage2_prod_ml
+
+
+def score_stage2_prod_ml(*args: Any, **kwargs: Any) -> Dict[str, Any]:
+    res = _score_stage2_prod_ml_raw(*args, **kwargs)
+    wn3 = kwargs.get("wn3") if "wn3" in kwargs else (args[2] if len(args) > 2 else None)
+    qpf_override = kwargs.get("qpf_override") if "qpf_override" in kwargs else (args[5] if len(args) > 5 else None)
+    if qpf_override is not None or not isinstance(wn3, dict) or wn3.get("status") != "ACTIVE":
+        return res
+
+    bundle = _load_wn3_calibrator_bundle()
+    if bundle is None:
+        return res
+
+    try:
+        import math as _m_w3
+        import pandas as _pd_w3
+
+        def _lg(pct: float) -> float:
+            p = min(1.0 - 1e-4, max(1e-4, float(pct) / 100.0))
+            return _m_w3.log(p / (1.0 - p))
+
+        raw_any = float((res.get("any_ffw") or {}).get("prob_pct", 0.0))
+        raw_con = float((res.get("con_ffe") or {}).get("prob_pct", 0.0))
+        raw_ffe = float((res.get("ffe") or {}).get("prob_pct", 0.0))
+
+        m3_mean = float(wn3.get("max_3hr_mean_in") or 0.0)
+        m3_p90 = float(wn3.get("max_3hr_p90_in") or 0.0)
+        m6_mean = float(wn3.get("max_6hr_mean_in") or m3_mean * 1.25)
+        m6_p90 = float(wn3.get("max_6hr_p90_in") or m3_p90 * 1.25)
+
+        valid_utc = kwargs.get("valid_utc") if "valid_utc" in kwargs else (args[9] if len(args) > 9 else None)
+        ref_dt = valid_utc.astimezone(timezone.utc) if isinstance(valid_utc, datetime) else datetime.now(timezone.utc)
+        lag_h = 6.0
+        init_s = str(wn3.get("init_utc") or "")
+        if init_s:
+            try:
+                idt = datetime.fromisoformat(init_s.replace("Z", "+00:00"))
+                lag_h = max(1.0, min(36.0, (ref_dt - idt).total_seconds() / 3600.0))
+            except Exception:
+                pass
+
+        feat_row = {
+            "s2_any_logit": _lg(raw_any),
+            "s2_con_logit": _lg(raw_con),
+            "s2_ffe_logit": _lg(raw_ffe),
+            "wn3_max_1hr_p90_in": float(wn3.get("max_1hr_p90_in") or 0.0),
+            "wn3_max_3hr_mean_in": m3_mean,
+            "wn3_max_3hr_p90_in": m3_p90,
+            "wn3_max_6hr_p90_in": m6_p90,
+            "wn3_spread_3h_in": float(wn3.get("spread_3hr_in") if wn3.get("spread_3hr_in") is not None else max(0.0, m3_p90 - m3_mean)),
+            "wn3_spread_6h_in": float(wn3.get("spread_6hr_in") if wn3.get("spread_6hr_in") is not None else max(0.0, m6_p90 - m6_mean)),
+            "wn3_ratio_p90_mean": (m3_p90 + 0.10) / (m3_mean + 0.10),
+            "wn3_area_ge1_pct": float(wn3.get("area_ge_1in_pct") or 0.0),
+            "wn3_area_ge2_pct": float(wn3.get("area_ge_2in_pct") or 0.0),
+            "wn3_liquid_frac_pct": float(wn3.get("liquid_frac_pct") if wn3.get("liquid_frac_pct") is not None else 100.0),
+            "lag_h": lag_h,
+        }
+        X = _pd_w3.DataFrame([feat_row]).reindex(columns=bundle["feature_cols"], fill_value=0.0)
+        models = bundle["models"]
+        c_any = 100.0 * float(models["y_any"].predict_proba(X)[0, 1]) if "y_any" in models else raw_any
+        c_con = 100.0 * float(models["y_con"].predict_proba(X)[0, 1]) if "y_con" in models else raw_con
+        c_ffe = 100.0 * float(models["y_ffe"].predict_proba(X)[0, 1]) if "y_ffe" in models else raw_ffe
+
+        # Enforce strict probability monotonicity: Any-FFW >= Con+FFE >= FFE
+        c_con = min(c_any, c_con)
+        c_ffe = min(c_con, c_ffe)
+
+        for k_tier, new_val, def_thr in (("any_ffw", c_any, 37.0), ("con_ffe", c_con, 37.0), ("ffe", c_ffe, 14.0)):
+            td = res.get(k_tier)
+            if isinstance(td, dict):
+                nv = round(float(new_val), 1)
+                td["raw_prob_pct"] = td.get("prob_pct")
+                td["prob_pct"] = nv
+                thr = float(td.get("threshold_pct", td.get("thr_pct", def_thr)))
+                for bk in ("alert", "triggered", "exceeds", "above_threshold"):
+                    if bk in td:
+                        td[bk] = bool(nv >= thr)
+
+        if isinstance(res.get("source"), str) and "WN3 Cal" not in res["source"]:
+            res["source"] = f"{res['source']} + WN3 Cal (N={bundle.get('n_cases', 0)})"
+        if isinstance(res.get("input_source"), str) and "WN3 Cal" not in res["input_source"]:
+            res["input_source"] = f"{res['input_source']} + WN3 Cal (N={bundle.get('n_cases', 0)})"
+        if isinstance(res.get("qpf_source"), str) and "WN3 Cal" not in res["qpf_source"]:
+            res["qpf_source"] = f"{res['qpf_source']} + WN3 Cal (N={bundle.get('n_cases', 0)})"
+        res["wn3_calibrator"] = {
+            "active": True,
+            "n_cases": int(bundle.get("n_cases", 0)),
+            "raw_any_pct": round(raw_any, 1),
+            "raw_con_pct": round(raw_con, 1),
+            "raw_ffe_pct": round(raw_ffe, 1),
+        }
+    except Exception:
+        pass
+    return res
 
 _REPLAY_OOF_CACHE: Optional[Dict[str, Any]] = None
 

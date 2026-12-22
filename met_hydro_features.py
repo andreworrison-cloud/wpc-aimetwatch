@@ -604,15 +604,26 @@ def extract_polygon_flash_hrrr_features(
 # ==============================================================================
 # 4. NOAA/CIMSS LightningCast v2 (ABI + MRMS) GOES-East + GOES-West Contours
 # ==============================================================================
+def _round_geom_coords(obj: Any, ndigits: int = 3) -> Any:
+    if isinstance(obj, (list, tuple)):
+        return [_round_geom_coords(x, ndigits) for x in obj]
+    if isinstance(obj, (int, float)):
+        return round(float(obj), ndigits)
+    return obj
+
+
 def fetch_lightningcast_v2(target_utc: Optional[datetime] = None) -> Dict[str, Any]:
     """
-    Fetches GOES-East and GOES-West LightningCast v2 (ABI + MRMS) GeoJSON probability polygons
-    from CIMSS RealEarth. Supports live ops and historical replay within RealEarth's ~14-day window.
+    Fetches GOES-East and GOES-West LightningCast v2 (ABI + MRMS) GeoJSON probability contours
+    from CIMSS RealEarth. Clips East (>= -106W) and West (<= -106W) to eliminate limb parallax
+    double-plotting over the Southwest, dissolves polygons per tier, and preserves edge LineStrings.
     """
+    from shapely.geometry import box as _sbox, mapping as _smapping
+    from shapely.ops import unary_union as _sunion
+
     sess = _get_session()
     prods = ("PLTG-abi-mrms-GOESEastRadC", "PLTG-abi-mrms-GOESWestRadC")
-    features: List[Dict[str, Any]] = []
-    geoms_probs: List[Tuple[Any, int]] = []
+    raw_by_prod: Dict[str, List[Dict[str, Any]]] = {}
     timestamps: Dict[str, str] = {}
 
     def _pull(prod: str):
@@ -627,22 +638,107 @@ def fetch_lightningcast_v2(target_utc: Optional[datetime] = None) -> Dict[str, A
 
     with ThreadPoolExecutor(max_workers=2) as ex:
         for prod, feats in ex.map(_pull, prods):
+            raw_by_prod[prod] = feats
             if feats:
                 p0 = feats[0].get("properties") or {}
                 timestamps[prod] = f"{p0.get('RE_PRODUCT_DATE', '')} {p0.get('RE_PRODUCT_TIME', '')}".strip()
-            for ft in feats:
-                try:
-                    prob = int(float((ft.get("properties") or {}).get("PROBABILITY", 0)))
-                    g = shape(ft["geometry"])
-                    if not g.is_empty:
-                        geoms_probs.append((g, prob))
-                        features.append(ft)
-                except Exception:
+
+    has_east = bool(raw_by_prod.get("PLTG-abi-mrms-GOESEastRadC"))
+    has_west = bool(raw_by_prod.get("PLTG-abi-mrms-GOESWestRadC"))
+    clip_east = _sbox(-106.0, 15.0, -50.0, 60.0) if (has_east and has_west) else None
+    clip_west = _sbox(-145.0, 15.0, -106.0, 60.0) if (has_east and has_west) else None
+
+    polys_by_prob: Dict[int, List[Any]] = {}
+    lines_by_prob: Dict[int, List[Any]] = {}
+
+    def _collect(g: Any, prob: int) -> None:
+        if g.is_empty:
+            return
+        gt = g.geom_type
+        if gt == "Polygon":
+            polys_by_prob.setdefault(prob, []).append(g)
+        elif gt == "MultiPolygon":
+            for sub in g.geoms:
+                if not sub.is_empty:
+                    polys_by_prob.setdefault(prob, []).append(sub)
+        elif gt == "LineString":
+            lines_by_prob.setdefault(prob, []).append(g)
+        elif gt == "MultiLineString":
+            for sub in g.geoms:
+                if not sub.is_empty:
+                    lines_by_prob.setdefault(prob, []).append(sub)
+        elif gt == "GeometryCollection":
+            for sub in g.geoms:
+                _collect(sub, prob)
+
+    for prod, feats in raw_by_prod.items():
+        clip_box = clip_east if "GOESEast" in prod else clip_west
+        for ft in feats:
+            try:
+                prob = int(float((ft.get("properties") or {}).get("PROBABILITY", 0)))
+                if prob < 10:
                     continue
+                g = shape(ft["geometry"])
+                if g.is_empty:
+                    continue
+                if g.geom_type in ("Polygon", "MultiPolygon") and not g.is_valid:
+                    g = g.buffer(0)
+                if clip_box is not None:
+                    g = g.intersection(clip_box)
+                _collect(g, prob)
+            except Exception:
+                continue
+
+    features: List[Dict[str, Any]] = []
+    geoms_probs: List[Tuple[Any, int]] = []
+    valid_ts = max(timestamps.values()) if timestamps else ""
+    all_probs = sorted(set(polys_by_prob.keys()) | set(lines_by_prob.keys()))
+
+    for prob in all_probs:
+        # 1. Dissolve polygons cleanly across the -106W seam
+        plist = polys_by_prob.get(prob) or []
+        if plist:
+            try:
+                merged = _sunion(plist)
+                if not merged.is_empty:
+                    merged = merged.simplify(0.012, preserve_topology=True)
+                    parts = list(merged.geoms) if hasattr(merged, "geoms") else [merged]
+                    for g in parts:
+                        if g.is_empty or g.geom_type not in ("Polygon", "MultiPolygon") or g.area < 0.003:
+                            continue
+                        gm = _smapping(g)
+                        gm["coordinates"] = _round_geom_coords(gm["coordinates"], 3)
+                        geoms_probs.append((g, prob))
+                        features.append({
+                            "type": "Feature",
+                            "properties": {"PROBABILITY": prob, "VALID_UTC": valid_ts},
+                            "geometry": gm,
+                        })
+            except Exception:
+                pass
+        # 2. Preserve open sector-edge LineStrings (already seam-clipped)
+        llist = lines_by_prob.get(prob) or []
+        for g in llist:
+            try:
+                gs = g.simplify(0.012, preserve_topology=True)
+                if gs.is_empty or gs.length < 0.05:
+                    continue
+                gm = _smapping(gs)
+                gm["coordinates"] = _round_geom_coords(gm["coordinates"], 3)
+                geoms_probs.append((gs, prob))
+                features.append({
+                    "type": "Feature",
+                    "properties": {"PROBABILITY": prob, "VALID_UTC": valid_ts},
+                    "geometry": gm,
+                })
+            except Exception:
+                pass
 
     return {
         "ok": len(timestamps) > 0,
+        "valid_utc": valid_ts,
         "timestamps": timestamps,
+        "seam_lon": -106.0 if (has_east and has_west) else None,
         "feature_count": len(features),
         "geoms_probs": geoms_probs,
         "geojson": {"type": "FeatureCollection", "features": features},
