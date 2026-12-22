@@ -1,6 +1,6 @@
 {
-  "checked_utc": "2026-12-22T07:09:38Z",
-  "archived_scans": 54,
+  "checked_utc": "2026-12-22T08:14:19Z",
+  "archived_scans": 55,
   "completed_candidates": 69,
   "pending_candidates": 0,
   "retry_windows": 0,
@@ -102,7 +102,7 @@
         "wfo": "PHI",
         "eventid": 168,
         "issue_utc": "2026-12-15T23:44:00Z",
-        "expire_utc": "2026-12-16T03:45:00Z",
+        "expire_utc": "2026-12-16T02:46:00Z",
         "centroid": [
           40.14,
           -75.34
@@ -1741,19 +1741,19 @@
   "brier_any_ffw": 0.1264,
   "drift_monitor": {
     "tle_7d": {
-      "status": "DRIFT_ALERT",
-      "n_candidates": 15,
+      "status": "COLLECTING",
+      "n_candidates": 13,
       "n_missed_ffw": 4,
       "hit_rate_pct": 0.0,
-      "mean_pred_pct": 19.7,
-      "bias_pct": 19.7,
-      "brier_any": 0.0394,
-      "bss_vs_prod_climo": 0.917,
+      "mean_pred_pct": 19.5,
+      "bias_pct": 19.5,
+      "brier_any": 0.0389,
+      "bss_vs_prod_climo": 0.918,
       "reliability_bins": [
         {
           "bin": "0-25%",
-          "n": 14,
-          "pred_pct": 19.2,
+          "n": 12,
+          "pred_pct": 19.0,
           "obs_pct": 0.0
         },
         {
