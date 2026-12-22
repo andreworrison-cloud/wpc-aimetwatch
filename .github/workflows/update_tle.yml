@@ -60,8 +60,12 @@ jobs:
             echo "No TLE changes to commit."
           else
             git commit -m "Hourly TLE & Verification update ($(date -u '+%Y-%m-%d %H:%MZ')) [skip ci]"
-            git pull --rebase origin main
-            git push origin main
+            git checkout -- .
+            for attempt in 1 2 3; do
+              git pull --rebase --autostash -X theirs origin main && git push origin main && break
+              git rebase --abort 2>/dev/null || true
+              sleep 5
+            done
           fi
 
       - name: Configure GitHub Pages
