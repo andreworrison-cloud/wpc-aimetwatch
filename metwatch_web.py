@@ -3131,7 +3131,7 @@ if (document.readyState === "loading") {
 }
 
 // =========================================================================
-// HOURLY 12-MEMBER TLE MPD RECOMMENDER (6-HRRR + 6-RRFS${_tleWn3HdrSuffix()}) & REPLAY BADGE
+// HOURLY 12-MEMBER TLE MPD RECOMMENDER (6-HRRR + 6-RRFS' + _tleWn3HdrSuffix() + ') & REPLAY BADGE
 // =========================================================================
 var tlePayload = null;
 var tleActiveWin = "ACT_NOW_0_6H";
@@ -3383,7 +3383,7 @@ function renderTleRecommenderUI() {
   const nR = win ? win.n_rrfs : (feeds.rrfs_cycles || []).length;
   const baseZ = (tlePayload.base_hour_utc || "").replace("T", " ");
   metaEl.innerHTML =
-    `Base <b>${baseZ}</b> &middot; <b>${nH} HRRR + ${nR} RRFS" + _tleWn3HdrSuffix() + "</b> &middot; FFG <b>${(feeds.wpc_ffg || "NA").replace("5kmffg_","").replace(".grb2","")}Z</b> &middot; MRMS <b>${(feeds.mrms_3h_utc || "NA").slice(-5)}</b> &middot; Soil <b>${(feeds.hrrr_soil_utc || "NA").slice(-3)}</b>`;
+    `Base <b>${baseZ}</b> &middot; <b>${nH} HRRR + ${nR} RRFS${_tleWn3HdrSuffix()}</b> &middot; FFG <b>${(feeds.wpc_ffg || "NA").replace("5kmffg_","").replace(".grb2","")}Z</b> &middot; MRMS <b>${(feeds.mrms_3h_utc || "NA").slice(-5)}</b> &middot; Soil <b>${(feeds.hrrr_soil_utc || "NA").slice(-3)}</b>`;
 
   if (!win) {
     qEl.innerHTML = "No window data available.";
@@ -3491,7 +3491,7 @@ async function refreshTleRecommender(forceRefresh = false) {
     }
     if (d.running) {
       if (btn) { btn.disabled = true; btn.textContent = "Scanning..."; }
-      if (metaEl && !d.payload) metaEl.textContent = "Running 12-member HRRR+RRFS TLE scan (~10-30s)...";
+      if (metaEl && !d.payload) metaEl.textContent = "Running 12-member HRRR+RRFS" + _tleWn3HdrSuffix() + " TLE scan (~10-30s)...";
       clearTimeout(tlePollTimer);
       tlePollTimer = setTimeout(() => refreshTleRecommender(false), 4000);
     } else {
