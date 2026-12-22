@@ -1200,9 +1200,9 @@ function toggleKeyEroControl(chkId, on) {
 
 function updateLegend() {
   if (!legendDiv) return;
+  const lcChkEl = document.getElementById('chk-lcOverlay');
+  const lcOn = lcChkEl ? lcChkEl.checked : true;
   if (activeTab === "replay") {
-    const lcChkEl = document.getElementById('chk-lcOverlay');
-    const lcOn = lcChkEl ? lcChkEl.checked : true;
     legendDiv.innerHTML = `
       <div style="font-weight:700;color:#7fd7ff;margin-bottom:4px;">Case-Study Replay Key</div>
       <div><span class="sw" style="background:#ff00ff;"></span>Catastrophic FFW (FFE)</div>
@@ -2388,7 +2388,7 @@ let _lcLivePayload = null;
 let _lcLiveTimerStarted = false;
 
 async function refreshLiveLightningCast() {
-  if (typeof IS_STATIC_DEMO !== "undefined" && IS_STATIC_DEMO) return;
+  if (window.__IS_STATIC_MODE__ || window.__STATIC_MODE__ || (typeof IS_STATIC_DEMO !== "undefined" && IS_STATIC_DEMO)) return;
   try {
     const resp = await fetch("/api/lightningcast", { cache: "no-store" });
     if (!resp.ok) return;
@@ -2437,7 +2437,7 @@ function _formatLcUtcShort(ts) {
 
 function _renderLightningCastOnMap(isLiveVis) {
   if (!_ensureTleGroups()) return;
-  if (!_lcLiveTimerStarted && !(typeof IS_STATIC_DEMO !== "undefined" && IS_STATIC_DEMO)) {
+  if (!_lcLiveTimerStarted && !(window.__IS_STATIC_MODE__ || window.__STATIC_MODE__ || (typeof IS_STATIC_DEMO !== "undefined" && IS_STATIC_DEMO))) {
     _lcLiveTimerStarted = true;
     refreshLiveLightningCast();
     setInterval(refreshLiveLightningCast, 120000);
@@ -2754,7 +2754,7 @@ syncScarsVisibility();
   const syncPill = () => {
     const t = (box.textContent || "").toUpperCase();
     if (t.includes("READY") || t.includes("LIVE") || t.includes("AVAILABLE") || t.includes("ACTIVE") || t.includes("EXCEEDS") || t.includes("CALIBRATOR ACTIVE")) {
-      pill.textContent = "LIVE";
+      pill.textContent = window.__WN3_PILL_LABEL__ || "LIVE";
       pill.style.background = "#1b5e20";
       pill.style.color = "#c8e6c9";
     } else if (t.includes("ERROR") || t.includes("FAIL")) {
