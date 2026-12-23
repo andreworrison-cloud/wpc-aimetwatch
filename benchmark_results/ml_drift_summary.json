@@ -1,9 +1,9 @@
 {
-  "updated_utc": "2026-12-23T05:14:25Z",
+  "updated_utc": "2026-12-23T06:14:48Z",
   "tle_7d": {
     "status": "COLLECTING",
     "n_candidates": 2,
-    "n_missed_ffw": 5,
+    "n_missed_ffw": 6,
     "hit_rate_pct": 0.0,
     "mean_pred_pct": 20.2,
     "bias_pct": 20.2,
@@ -27,7 +27,7 @@
   "tle_30d": {
     "status": "WATCH_BIAS",
     "n_candidates": 69,
-    "n_missed_ffw": 8,
+    "n_missed_ffw": 9,
     "hit_rate_pct": 29.0,
     "mean_pred_pct": 41.1,
     "bias_pct": 12.1,
@@ -63,7 +63,7 @@
   "tle_all": {
     "status": "WATCH_BIAS",
     "n_candidates": 69,
-    "n_missed_ffw": 8,
+    "n_missed_ffw": 9,
     "hit_rate_pct": 29.0,
     "mean_pred_pct": 41.1,
     "bias_pct": 12.1,
