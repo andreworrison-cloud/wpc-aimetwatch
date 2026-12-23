@@ -1,14 +1,14 @@
 {
-  "updated_utc": "2026-12-23T13:17:59Z",
+  "updated_utc": "2026-12-23T14:20:25Z",
   "tle_7d": {
     "status": "DRIFT_ALERT",
-    "n_candidates": 20,
+    "n_candidates": 22,
     "n_missed_ffw": 9,
-    "hit_rate_pct": 75.0,
-    "mean_pred_pct": 38.6,
-    "bias_pct": -36.4,
-    "brier_any": 0.2899,
-    "bss_vs_prod_climo": -0.518,
+    "hit_rate_pct": 77.3,
+    "mean_pred_pct": 41.0,
+    "bias_pct": -36.3,
+    "brier_any": 0.2804,
+    "bss_vs_prod_climo": -0.537,
     "reliability_bins": [
       {
         "bin": "0-25%",
@@ -18,27 +18,27 @@
       },
       {
         "bin": "25-50%",
-        "n": 10,
-        "pred_pct": 31.5,
-        "obs_pct": 80.0
+        "n": 11,
+        "pred_pct": 32.2,
+        "obs_pct": 81.8
       },
       {
         "bin": "75-100%",
-        "n": 4,
-        "pred_pct": 83.9,
+        "n": 5,
+        "pred_pct": 85.3,
         "obs_pct": 100.0
       }
     ]
   },
   "tle_30d": {
     "status": "HEALTHY",
-    "n_candidates": 87,
+    "n_candidates": 89,
     "n_missed_ffw": 12,
-    "hit_rate_pct": 40.2,
-    "mean_pred_pct": 41.0,
-    "bias_pct": 0.7,
-    "brier_any": 0.1659,
-    "bss_vs_prod_climo": 0.487,
+    "hit_rate_pct": 41.6,
+    "mean_pred_pct": 41.5,
+    "bias_pct": -0.1,
+    "brier_any": 0.1663,
+    "bss_vs_prod_climo": 0.478,
     "reliability_bins": [
       {
         "bin": "0-25%",
@@ -48,9 +48,9 @@
       },
       {
         "bin": "25-50%",
-        "n": 31,
-        "pred_pct": 34.7,
-        "obs_pct": 45.2
+        "n": 32,
+        "pred_pct": 34.9,
+        "obs_pct": 46.9
       },
       {
         "bin": "50-75%",
@@ -60,21 +60,21 @@
       },
       {
         "bin": "75-100%",
-        "n": 18,
-        "pred_pct": 83.3,
-        "obs_pct": 77.8
+        "n": 19,
+        "pred_pct": 83.7,
+        "obs_pct": 78.9
       }
     ]
   },
   "tle_all": {
     "status": "HEALTHY",
-    "n_candidates": 87,
+    "n_candidates": 89,
     "n_missed_ffw": 12,
-    "hit_rate_pct": 40.2,
-    "mean_pred_pct": 41.0,
-    "bias_pct": 0.7,
-    "brier_any": 0.1659,
-    "bss_vs_prod_climo": 0.487,
+    "hit_rate_pct": 41.6,
+    "mean_pred_pct": 41.5,
+    "bias_pct": -0.1,
+    "brier_any": 0.1663,
+    "bss_vs_prod_climo": 0.478,
     "reliability_bins": [
       {
         "bin": "0-25%",
@@ -84,9 +84,9 @@
       },
       {
         "bin": "25-50%",
-        "n": 31,
-        "pred_pct": 34.7,
-        "obs_pct": 45.2
+        "n": 32,
+        "pred_pct": 34.9,
+        "obs_pct": 46.9
       },
       {
         "bin": "50-75%",
@@ -96,9 +96,9 @@
       },
       {
         "bin": "75-100%",
-        "n": 18,
-        "pred_pct": 83.3,
-        "obs_pct": 77.8
+        "n": 19,
+        "pred_pct": 83.7,
+        "obs_pct": 78.9
       }
     ]
   },
