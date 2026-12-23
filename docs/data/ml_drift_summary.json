@@ -1,50 +1,50 @@
 {
-  "updated_utc": "2026-12-23T07:14:03Z",
+  "updated_utc": "2026-12-23T08:14:27Z",
   "tle_7d": {
     "status": "COLLECTING",
-    "n_candidates": 3,
-    "n_missed_ffw": 6,
-    "hit_rate_pct": 33.3,
-    "mean_pred_pct": 21.0,
-    "bias_pct": -12.4,
-    "brier_any": 0.229,
-    "bss_vs_prod_climo": 0.345,
+    "n_candidates": 6,
+    "n_missed_ffw": 7,
+    "hit_rate_pct": 50.0,
+    "mean_pred_pct": 21.8,
+    "bias_pct": -28.2,
+    "brier_any": 0.3321,
+    "bss_vs_prod_climo": -0.16,
     "reliability_bins": [
       {
         "bin": "0-25%",
-        "n": 2,
-        "pred_pct": 18.4,
-        "obs_pct": 50.0
+        "n": 4,
+        "pred_pct": 19.9,
+        "obs_pct": 75.0
       },
       {
         "bin": "25-50%",
-        "n": 1,
-        "pred_pct": 26.0,
+        "n": 2,
+        "pred_pct": 25.7,
         "obs_pct": 0.0
       }
     ]
   },
   "tle_30d": {
-    "status": "WATCH_BIAS",
-    "n_candidates": 70,
-    "n_missed_ffw": 9,
-    "hit_rate_pct": 30.0,
-    "mean_pred_pct": 40.8,
-    "bias_pct": 10.8,
-    "brier_any": 0.1332,
-    "bss_vs_prod_climo": 0.633,
+    "status": "HEALTHY",
+    "n_candidates": 73,
+    "n_missed_ffw": 10,
+    "hit_rate_pct": 31.5,
+    "mean_pred_pct": 40.0,
+    "bias_pct": 8.5,
+    "brier_any": 0.1456,
+    "bss_vs_prod_climo": 0.592,
     "reliability_bins": [
       {
         "bin": "0-25%",
-        "n": 29,
-        "pred_pct": 20.3,
-        "obs_pct": 3.4
+        "n": 31,
+        "pred_pct": 20.4,
+        "obs_pct": 9.7
       },
       {
         "bin": "25-50%",
-        "n": 22,
-        "pred_pct": 35.8,
-        "obs_pct": 27.3
+        "n": 23,
+        "pred_pct": 35.3,
+        "obs_pct": 26.1
       },
       {
         "bin": "50-75%",
@@ -61,26 +61,26 @@
     ]
   },
   "tle_all": {
-    "status": "WATCH_BIAS",
-    "n_candidates": 70,
-    "n_missed_ffw": 9,
-    "hit_rate_pct": 30.0,
-    "mean_pred_pct": 40.8,
-    "bias_pct": 10.8,
-    "brier_any": 0.1332,
-    "bss_vs_prod_climo": 0.633,
+    "status": "HEALTHY",
+    "n_candidates": 73,
+    "n_missed_ffw": 10,
+    "hit_rate_pct": 31.5,
+    "mean_pred_pct": 40.0,
+    "bias_pct": 8.5,
+    "brier_any": 0.1456,
+    "bss_vs_prod_climo": 0.592,
     "reliability_bins": [
       {
         "bin": "0-25%",
-        "n": 29,
-        "pred_pct": 20.3,
-        "obs_pct": 3.4
+        "n": 31,
+        "pred_pct": 20.4,
+        "obs_pct": 9.7
       },
       {
         "bin": "25-50%",
-        "n": 22,
-        "pred_pct": 35.8,
-        "obs_pct": 27.3
+        "n": 23,
+        "pred_pct": 35.3,
+        "obs_pct": 26.1
       },
       {
         "bin": "50-75%",
