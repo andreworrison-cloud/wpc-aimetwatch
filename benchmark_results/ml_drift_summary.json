@@ -1,20 +1,20 @@
 {
-  "updated_utc": "2026-12-23T06:36:50Z",
+  "updated_utc": "2026-12-23T07:14:03Z",
   "tle_7d": {
     "status": "COLLECTING",
-    "n_candidates": 2,
+    "n_candidates": 3,
     "n_missed_ffw": 6,
-    "hit_rate_pct": 0.0,
-    "mean_pred_pct": 20.2,
-    "bias_pct": 20.2,
-    "brier_any": 0.044,
-    "bss_vs_prod_climo": 0.908,
+    "hit_rate_pct": 33.3,
+    "mean_pred_pct": 21.0,
+    "bias_pct": -12.4,
+    "brier_any": 0.229,
+    "bss_vs_prod_climo": 0.345,
     "reliability_bins": [
       {
         "bin": "0-25%",
-        "n": 1,
-        "pred_pct": 14.3,
-        "obs_pct": 0.0
+        "n": 2,
+        "pred_pct": 18.4,
+        "obs_pct": 50.0
       },
       {
         "bin": "25-50%",
@@ -26,19 +26,19 @@
   },
   "tle_30d": {
     "status": "WATCH_BIAS",
-    "n_candidates": 69,
+    "n_candidates": 70,
     "n_missed_ffw": 9,
-    "hit_rate_pct": 29.0,
-    "mean_pred_pct": 41.1,
-    "bias_pct": 12.1,
-    "brier_any": 0.1264,
-    "bss_vs_prod_climo": 0.655,
+    "hit_rate_pct": 30.0,
+    "mean_pred_pct": 40.8,
+    "bias_pct": 10.8,
+    "brier_any": 0.1332,
+    "bss_vs_prod_climo": 0.633,
     "reliability_bins": [
       {
         "bin": "0-25%",
-        "n": 28,
-        "pred_pct": 20.2,
-        "obs_pct": 0.0
+        "n": 29,
+        "pred_pct": 20.3,
+        "obs_pct": 3.4
       },
       {
         "bin": "25-50%",
@@ -62,19 +62,19 @@
   },
   "tle_all": {
     "status": "WATCH_BIAS",
-    "n_candidates": 69,
+    "n_candidates": 70,
     "n_missed_ffw": 9,
-    "hit_rate_pct": 29.0,
-    "mean_pred_pct": 41.1,
-    "bias_pct": 12.1,
-    "brier_any": 0.1264,
-    "bss_vs_prod_climo": 0.655,
+    "hit_rate_pct": 30.0,
+    "mean_pred_pct": 40.8,
+    "bias_pct": 10.8,
+    "brier_any": 0.1332,
+    "bss_vs_prod_climo": 0.633,
     "reliability_bins": [
       {
         "bin": "0-25%",
-        "n": 28,
-        "pred_pct": 20.2,
-        "obs_pct": 0.0
+        "n": 29,
+        "pred_pct": 20.3,
+        "obs_pct": 3.4
       },
       {
         "bin": "25-50%",
