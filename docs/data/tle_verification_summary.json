@@ -1,8 +1,8 @@
 {
-  "checked_utc": "2026-12-23T03:17:56Z",
-  "archived_scans": 74,
+  "checked_utc": "2026-12-23T04:18:24Z",
+  "archived_scans": 75,
   "completed_candidates": 69,
-  "pending_candidates": 14,
+  "pending_candidates": 17,
   "retry_windows": 0,
   "tier_stats": {
     "ISSUE_HIGH": {
@@ -37,17 +37,17 @@
     }
   },
   "conus_ffw_pod": {
-    "total_conus_ffw": 13,
+    "total_conus_ffw": 15,
     "captured_actionable": 8,
     "captured_any": 8,
-    "missed_count": 5,
-    "pod_actionable_pct": 61.5,
-    "pod_any_pct": 61.5,
+    "missed_count": 7,
+    "pod_actionable_pct": 53.3,
+    "pod_any_pct": 53.3,
     "captured_by_tier": {
       "ISSUE_HIGH": 8,
       "LIKELY_MOD": 0,
       "MONITOR_LOW": 0,
-      "MISSED": 5
+      "MISSED": 7
     },
     "missed_events": [
       {
@@ -153,6 +153,42 @@
         "miss_reason": "NO_BOX",
         "covering_hours": [
           "03:00"
+        ]
+      },
+      {
+        "eid": "LIX_2026_131",
+        "label": "LIX#131",
+        "wfo": "LIX",
+        "eventid": 131,
+        "issue_utc": "2026-12-23T03:01:00Z",
+        "expire_utc": "2026-12-23T06:00:00Z",
+        "centroid": [
+          29.98,
+          -90.34
+        ],
+        "is_con": false,
+        "is_ffe": false,
+        "miss_reason": "NO_BOX",
+        "covering_hours": [
+          "22:00"
+        ]
+      },
+      {
+        "eid": "LIX_2026_132",
+        "label": "LIX#132",
+        "wfo": "LIX",
+        "eventid": 132,
+        "issue_utc": "2026-12-23T03:48:00Z",
+        "expire_utc": "2026-12-23T06:45:00Z",
+        "centroid": [
+          29.96,
+          -90.06
+        ],
+        "is_con": false,
+        "is_ffe": false,
+        "miss_reason": "NO_BOX",
+        "covering_hours": [
+          "22:00"
         ]
       }
     ]
@@ -1743,7 +1779,7 @@
     "tle_7d": {
       "status": "COLLECTING",
       "n_candidates": 2,
-      "n_missed_ffw": 2,
+      "n_missed_ffw": 4,
       "hit_rate_pct": 0.0,
       "mean_pred_pct": 20.2,
       "bias_pct": 20.2,
@@ -1767,7 +1803,7 @@
     "tle_30d": {
       "status": "WATCH_BIAS",
       "n_candidates": 69,
-      "n_missed_ffw": 5,
+      "n_missed_ffw": 7,
       "hit_rate_pct": 29.0,
       "mean_pred_pct": 41.1,
       "bias_pct": 12.1,
@@ -1803,7 +1839,7 @@
     "tle_all": {
       "status": "WATCH_BIAS",
       "n_candidates": 69,
-      "n_missed_ffw": 5,
+      "n_missed_ffw": 7,
       "hit_rate_pct": 29.0,
       "mean_pred_pct": 41.1,
       "bias_pct": 12.1,
