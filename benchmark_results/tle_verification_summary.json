@@ -1,8 +1,8 @@
 {
-  "checked_utc": "2026-12-22T23:13:46Z",
-  "archived_scans": 70,
+  "checked_utc": "2026-12-23T00:16:58Z",
+  "archived_scans": 71,
   "completed_candidates": 69,
-  "pending_candidates": 5,
+  "pending_candidates": 6,
   "retry_windows": 0,
   "tier_stats": {
     "ISSUE_HIGH": {
@@ -1743,7 +1743,7 @@
     "tle_7d": {
       "status": "COLLECTING",
       "n_candidates": 2,
-      "n_missed_ffw": 3,
+      "n_missed_ffw": 2,
       "hit_rate_pct": 0.0,
       "mean_pred_pct": 20.2,
       "bias_pct": 20.2,
