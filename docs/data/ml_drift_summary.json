@@ -1,30 +1,30 @@
 {
-  "updated_utc": "2026-12-24T18:39:15Z",
+  "updated_utc": "2026-12-24T20:26:27Z",
   "tle_7d": {
     "status": "DRIFT_ALERT",
-    "n_candidates": 108,
+    "n_candidates": 112,
     "n_missed_ffw": 13,
-    "hit_rate_pct": 83.3,
+    "hit_rate_pct": 84.8,
     "mean_pred_pct": 49.8,
-    "bias_pct": -33.5,
-    "brier_any": 0.2445,
-    "bss_vs_prod_climo": -0.535,
+    "bias_pct": -35.1,
+    "brier_any": 0.251,
+    "bss_vs_prod_climo": -0.634,
     "reliability_bins": [
       {
         "bin": "0-25%",
-        "n": 19,
-        "pred_pct": 20.1,
-        "obs_pct": 63.2
+        "n": 20,
+        "pred_pct": 20.0,
+        "obs_pct": 65.0
       },
       {
         "bin": "25-50%",
-        "n": 48,
-        "pred_pct": 34.2,
-        "obs_pct": 77.1
+        "n": 49,
+        "pred_pct": 34.3,
+        "obs_pct": 79.6
       },
       {
         "bin": "50-75%",
-        "n": 14,
+        "n": 16,
         "pred_pct": 65.7,
         "obs_pct": 100.0
       },
@@ -38,31 +38,31 @@
   },
   "tle_30d": {
     "status": "DRIFT_ALERT",
-    "n_candidates": 176,
+    "n_candidates": 181,
     "n_missed_ffw": 17,
-    "hit_rate_pct": 62.5,
+    "hit_rate_pct": 63.5,
     "mean_pred_pct": 46.5,
-    "bias_pct": -16.0,
-    "brier_any": 0.1992,
-    "bss_vs_prod_climo": 0.165,
+    "bias_pct": -17.1,
+    "brier_any": 0.2035,
+    "bss_vs_prod_climo": 0.133,
     "reliability_bins": [
       {
         "bin": "0-25%",
-        "n": 47,
+        "n": 48,
         "pred_pct": 20.1,
-        "obs_pct": 25.5
+        "obs_pct": 27.1
       },
       {
         "bin": "25-50%",
-        "n": 69,
+        "n": 71,
         "pred_pct": 34.8,
-        "obs_pct": 62.3
+        "obs_pct": 63.4
       },
       {
         "bin": "50-75%",
-        "n": 19,
-        "pred_pct": 65.0,
-        "obs_pct": 94.7
+        "n": 21,
+        "pred_pct": 65.1,
+        "obs_pct": 95.2
       },
       {
         "bin": "75-100%",
@@ -74,31 +74,31 @@
   },
   "tle_all": {
     "status": "DRIFT_ALERT",
-    "n_candidates": 176,
+    "n_candidates": 181,
     "n_missed_ffw": 17,
-    "hit_rate_pct": 62.5,
+    "hit_rate_pct": 63.5,
     "mean_pred_pct": 46.5,
-    "bias_pct": -16.0,
-    "brier_any": 0.1992,
-    "bss_vs_prod_climo": 0.165,
+    "bias_pct": -17.1,
+    "brier_any": 0.2035,
+    "bss_vs_prod_climo": 0.133,
     "reliability_bins": [
       {
         "bin": "0-25%",
-        "n": 47,
+        "n": 48,
         "pred_pct": 20.1,
-        "obs_pct": 25.5
+        "obs_pct": 27.1
       },
       {
         "bin": "25-50%",
-        "n": 69,
+        "n": 71,
         "pred_pct": 34.8,
-        "obs_pct": 62.3
+        "obs_pct": 63.4
       },
       {
         "bin": "50-75%",
-        "n": 19,
-        "pred_pct": 65.0,
-        "obs_pct": 94.7
+        "n": 21,
+        "pred_pct": 65.1,
+        "obs_pct": 95.2
       },
       {
         "bin": "75-100%",
