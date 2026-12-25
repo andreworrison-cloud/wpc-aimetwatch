@@ -1,39 +1,39 @@
 {
-  "checked_utc": "2026-12-25T11:14:54Z",
-  "archived_scans": 123,
-  "completed_candidates": 229,
-  "pending_candidates": 11,
+  "checked_utc": "2026-12-25T12:15:00Z",
+  "archived_scans": 124,
+  "completed_candidates": 232,
+  "pending_candidates": 8,
   "retry_windows": 0,
   "tier_stats": {
     "ISSUE_HIGH": {
-      "hits": 74,
-      "total": 80,
-      "hit_rate_pct": 92.5,
-      "mean_pred_pct": 81.5
+      "hits": 75,
+      "total": 81,
+      "hit_rate_pct": 92.6,
+      "mean_pred_pct": 81.3
     },
     "LIKELY_MOD": {
-      "hits": 27,
-      "total": 28,
-      "hit_rate_pct": 96.4,
-      "mean_pred_pct": 45.6
+      "hits": 28,
+      "total": 29,
+      "hit_rate_pct": 96.6,
+      "mean_pred_pct": 45.3
     },
     "ACTIONABLE": {
-      "hits": 101,
-      "total": 108,
-      "hit_rate_pct": 93.5,
-      "mean_pred_pct": 72.2
+      "hits": 103,
+      "total": 110,
+      "hit_rate_pct": 93.6,
+      "mean_pred_pct": 71.8
     },
     "MONITOR_LOW": {
-      "hits": 58,
-      "total": 121,
-      "hit_rate_pct": 47.9,
+      "hits": 59,
+      "total": 122,
+      "hit_rate_pct": 48.4,
       "mean_pred_pct": 25.3
     },
     "ALL": {
-      "hits": 159,
-      "total": 229,
-      "hit_rate_pct": 69.4,
-      "mean_pred_pct": 47.4
+      "hits": 162,
+      "total": 232,
+      "hit_rate_pct": 69.8,
+      "mean_pred_pct": 47.3
     }
   },
   "conus_ffw_pod": {
@@ -262,12 +262,12 @@
         "is_ffe": false,
         "miss_reason": "OUTSIDE_BOX",
         "covering_hours": [
-          "00:00",
           "01:00",
           "02:00",
           "03:00",
           "04:00",
-          "05:00"
+          "05:00",
+          "06:00"
         ]
       },
       {
@@ -5776,6 +5776,32 @@
       "hit_ffe": false
     },
     {
+      "base_hour_utc": "2026-12-25T00:00Z",
+      "window_id": "PRE_STAGE_6_12H",
+      "window_kind": "6-12h",
+      "valid_window": "06:00-12:00",
+      "domain": "Northeast",
+      "centroid": [
+        45.36,
+        -68.46
+      ],
+      "rec_tier": "LIKELY_MOD",
+      "pred_any_pct": 37.9,
+      "pred_con_pct": 11.7,
+      "pred_ffe_pct": 2.5,
+      "obs_any_ffw": 3,
+      "obs_con_ffw": 0,
+      "obs_ffe": 0,
+      "matched_wfos": [
+        "CAR#6",
+        "GYX#12",
+        "GYX#11"
+      ],
+      "hit_any": true,
+      "hit_con": false,
+      "hit_ffe": false
+    },
+    {
       "base_hour_utc": "2026-12-25T01:00Z",
       "window_id": "ACT_NOW_0_6H",
       "window_kind": "0-6h",
@@ -6078,40 +6104,88 @@
       "hit_any": true,
       "hit_con": false,
       "hit_ffe": false
+    },
+    {
+      "base_hour_utc": "2026-12-25T06:00Z",
+      "window_id": "ACT_NOW_0_6H",
+      "window_kind": "0-6h",
+      "valid_window": "06:00-12:00",
+      "domain": "Northeast",
+      "centroid": [
+        41.4,
+        -71.1
+      ],
+      "rec_tier": "ISSUE_HIGH",
+      "pred_any_pct": 62.8,
+      "pred_con_pct": 29.3,
+      "pred_ffe_pct": 7.6,
+      "obs_any_ffw": 1,
+      "obs_con_ffw": 1,
+      "obs_ffe": 0,
+      "matched_wfos": [
+        "BOX#18"
+      ],
+      "hit_any": true,
+      "hit_con": true,
+      "hit_ffe": false
+    },
+    {
+      "base_hour_utc": "2026-12-25T06:00Z",
+      "window_id": "ACT_NOW_0_6H",
+      "window_kind": "0-6h",
+      "valid_window": "06:00-12:00",
+      "domain": "Northeast",
+      "centroid": [
+        45.64,
+        -68.18
+      ],
+      "rec_tier": "MONITOR_LOW",
+      "pred_any_pct": 15.9,
+      "pred_con_pct": 4.4,
+      "pred_ffe_pct": 2.7,
+      "obs_any_ffw": 1,
+      "obs_con_ffw": 0,
+      "obs_ffe": 0,
+      "matched_wfos": [
+        "CAR#6"
+      ],
+      "hit_any": true,
+      "hit_con": false,
+      "hit_ffe": false
     }
   ],
-  "any_ffw_hit_rate_pct": 69.4,
-  "con_ffw_hit_rate_pct": 46.3,
+  "any_ffw_hit_rate_pct": 69.8,
+  "con_ffw_hit_rate_pct": 46.1,
   "ffe_hit_rate_pct": 5.2,
-  "brier_any_ffw": 0.2217,
+  "brier_any_ffw": 0.2241,
   "drift_monitor": {
     "tle_7d": {
       "status": "DRIFT_ALERT",
-      "n_candidates": 160,
+      "n_candidates": 163,
       "n_missed_ffw": 24,
-      "hit_rate_pct": 86.9,
-      "mean_pred_pct": 50.2,
-      "bias_pct": -36.7,
-      "brier_any": 0.2627,
-      "bss_vs_prod_climo": -0.802,
+      "hit_rate_pct": 87.1,
+      "mean_pred_pct": 50.0,
+      "bias_pct": -37.1,
+      "brier_any": 0.2654,
+      "bss_vs_prod_climo": -0.833,
       "reliability_bins": [
         {
           "bin": "0-25%",
-          "n": 35,
-          "pred_pct": 18.5,
-          "obs_pct": 71.4
+          "n": 36,
+          "pred_pct": 18.4,
+          "obs_pct": 72.2
         },
         {
           "bin": "25-50%",
-          "n": 60,
+          "n": 61,
           "pred_pct": 35.5,
-          "obs_pct": 83.3
+          "obs_pct": 83.6
         },
         {
           "bin": "50-75%",
-          "n": 24,
-          "pred_pct": 66.2,
-          "obs_pct": 95.8
+          "n": 25,
+          "pred_pct": 66.1,
+          "obs_pct": 96.0
         },
         {
           "bin": "75-100%",
@@ -6123,31 +6197,31 @@
     },
     "tle_30d": {
       "status": "DRIFT_ALERT",
-      "n_candidates": 229,
+      "n_candidates": 232,
       "n_missed_ffw": 28,
-      "hit_rate_pct": 69.4,
-      "mean_pred_pct": 47.4,
-      "bias_pct": -22.0,
-      "brier_any": 0.2217,
-      "bss_vs_prod_climo": -0.044,
+      "hit_rate_pct": 69.8,
+      "mean_pred_pct": 47.3,
+      "bias_pct": -22.5,
+      "brier_any": 0.2241,
+      "bss_vs_prod_climo": -0.063,
       "reliability_bins": [
         {
           "bin": "0-25%",
-          "n": 63,
-          "pred_pct": 19.3,
-          "obs_pct": 39.7
+          "n": 64,
+          "pred_pct": 19.2,
+          "obs_pct": 40.6
         },
         {
           "bin": "25-50%",
-          "n": 82,
+          "n": 83,
           "pred_pct": 35.6,
-          "obs_pct": 68.3
+          "obs_pct": 68.7
         },
         {
           "bin": "50-75%",
-          "n": 29,
-          "pred_pct": 65.7,
-          "obs_pct": 93.1
+          "n": 30,
+          "pred_pct": 65.6,
+          "obs_pct": 93.3
         },
         {
           "bin": "75-100%",
@@ -6159,31 +6233,31 @@
     },
     "tle_all": {
       "status": "DRIFT_ALERT",
-      "n_candidates": 229,
+      "n_candidates": 232,
       "n_missed_ffw": 28,
-      "hit_rate_pct": 69.4,
-      "mean_pred_pct": 47.4,
-      "bias_pct": -22.0,
-      "brier_any": 0.2217,
-      "bss_vs_prod_climo": -0.044,
+      "hit_rate_pct": 69.8,
+      "mean_pred_pct": 47.3,
+      "bias_pct": -22.5,
+      "brier_any": 0.2241,
+      "bss_vs_prod_climo": -0.063,
       "reliability_bins": [
         {
           "bin": "0-25%",
-          "n": 63,
-          "pred_pct": 19.3,
-          "obs_pct": 39.7
+          "n": 64,
+          "pred_pct": 19.2,
+          "obs_pct": 40.6
         },
         {
           "bin": "25-50%",
-          "n": 82,
+          "n": 83,
           "pred_pct": 35.6,
-          "obs_pct": 68.3
+          "obs_pct": 68.7
         },
         {
           "bin": "50-75%",
-          "n": 29,
-          "pred_pct": 65.7,
-          "obs_pct": 93.1
+          "n": 30,
+          "pred_pct": 65.6,
+          "obs_pct": 93.3
         },
         {
           "bin": "75-100%",
