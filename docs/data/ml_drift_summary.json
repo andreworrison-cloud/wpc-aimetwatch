@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-26T14:19:47Z",
+  "updated_utc": "2026-12-26T15:38:51Z",
   "tle_7d": {
     "status": "DRIFT_ALERT",
     "n_candidates": 171,
@@ -110,13 +110,13 @@
   },
   "ai_ero": {
     "archived_snapshots": 185,
-    "verified_days_total": 129,
+    "verified_days_total": 135,
     "by_lead_day": {
       "D1": {
-        "verified_days": 34,
+        "verified_days": 35,
         "corridors_scored": 0,
         "corridor_hit_pct": null,
-        "mean_brier_day": 0.2596
+        "mean_brier_day": 0.2522
       },
       "D2": {
         "verified_days": 31,
@@ -131,16 +131,16 @@
         "mean_brier_day": 0.2048
       },
       "D4": {
-        "verified_days": 22,
+        "verified_days": 23,
         "corridors_scored": 0,
         "corridor_hit_pct": null,
-        "mean_brier_day": 0.2263
+        "mean_brier_day": 0.2165
       },
       "D5": {
-        "verified_days": 15,
+        "verified_days": 19,
         "corridors_scored": 0,
         "corridor_hit_pct": null,
-        "mean_brier_day": 0.4088
+        "mean_brier_day": 0.3233
       }
     }
   },
