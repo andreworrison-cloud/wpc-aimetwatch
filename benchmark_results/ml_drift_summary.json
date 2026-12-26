@@ -1,20 +1,20 @@
 {
-  "updated_utc": "2026-12-26T15:38:51Z",
+  "updated_utc": "2026-12-26T17:25:53Z",
   "tle_7d": {
     "status": "DRIFT_ALERT",
-    "n_candidates": 171,
+    "n_candidates": 173,
     "n_missed_ffw": 23,
-    "hit_rate_pct": 86.0,
-    "mean_pred_pct": 49.3,
-    "bias_pct": -36.7,
-    "brier_any": 0.2623,
-    "bss_vs_prod_climo": -0.758,
+    "hit_rate_pct": 85.0,
+    "mean_pred_pct": 48.9,
+    "bias_pct": -36.1,
+    "brier_any": 0.2595,
+    "bss_vs_prod_climo": -0.696,
     "reliability_bins": [
       {
         "bin": "0-25%",
-        "n": 40,
-        "pred_pct": 17.7,
-        "obs_pct": 67.5
+        "n": 42,
+        "pred_pct": 17.4,
+        "obs_pct": 64.3
       },
       {
         "bin": "25-50%",
@@ -38,19 +38,19 @@
   },
   "tle_30d": {
     "status": "DRIFT_ALERT",
-    "n_candidates": 240,
+    "n_candidates": 242,
     "n_missed_ffw": 28,
-    "hit_rate_pct": 69.6,
-    "mean_pred_pct": 46.9,
-    "bias_pct": -22.7,
-    "brier_any": 0.2233,
-    "bss_vs_prod_climo": -0.055,
+    "hit_rate_pct": 69.0,
+    "mean_pred_pct": 46.6,
+    "bias_pct": -22.4,
+    "brier_any": 0.2215,
+    "bss_vs_prod_climo": -0.036,
     "reliability_bins": [
       {
         "bin": "0-25%",
-        "n": 68,
-        "pred_pct": 18.7,
-        "obs_pct": 39.7
+        "n": 70,
+        "pred_pct": 18.5,
+        "obs_pct": 38.6
       },
       {
         "bin": "25-50%",
@@ -74,19 +74,19 @@
   },
   "tle_all": {
     "status": "DRIFT_ALERT",
-    "n_candidates": 240,
+    "n_candidates": 242,
     "n_missed_ffw": 28,
-    "hit_rate_pct": 69.6,
-    "mean_pred_pct": 46.9,
-    "bias_pct": -22.7,
-    "brier_any": 0.2233,
-    "bss_vs_prod_climo": -0.055,
+    "hit_rate_pct": 69.0,
+    "mean_pred_pct": 46.6,
+    "bias_pct": -22.4,
+    "brier_any": 0.2215,
+    "bss_vs_prod_climo": -0.036,
     "reliability_bins": [
       {
         "bin": "0-25%",
-        "n": 68,
-        "pred_pct": 18.7,
-        "obs_pct": 39.7
+        "n": 70,
+        "pred_pct": 18.5,
+        "obs_pct": 38.6
       },
       {
         "bin": "25-50%",
