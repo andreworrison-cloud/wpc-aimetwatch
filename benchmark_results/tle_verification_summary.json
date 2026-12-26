@@ -1,8 +1,8 @@
 {
-  "checked_utc": "2026-12-26T10:15:43Z",
-  "archived_scans": 146,
+  "checked_utc": "2026-12-26T11:16:37Z",
+  "archived_scans": 147,
   "completed_candidates": 240,
-  "pending_candidates": 11,
+  "pending_candidates": 14,
   "retry_windows": 0,
   "tier_stats": {
     "ISSUE_HIGH": {
