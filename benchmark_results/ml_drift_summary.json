@@ -1,9 +1,9 @@
 {
-  "updated_utc": "2026-12-26T03:16:40Z",
+  "updated_utc": "2026-12-26T03:36:49Z",
   "tle_7d": {
     "status": "DRIFT_ALERT",
     "n_candidates": 171,
-    "n_missed_ffw": 24,
+    "n_missed_ffw": 23,
     "hit_rate_pct": 86.0,
     "mean_pred_pct": 49.3,
     "bias_pct": -36.7,
