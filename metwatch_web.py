@@ -3382,6 +3382,21 @@ function _renderLightningCastOnMap(isLiveVis) {
   if (!map.hasLayer(tleLcGroup)) tleLcGroup.addTo(map);
 }
 
+// The static site must not treat the last successful snapshot as a current forecast indefinitely.
+function _tlePublicAvailability(payload, win, nowMs = Date.now()) {
+  if (!window.__STATIC_MODE__ && !window.__IS_STATIC_MODE__) return "";
+  if (!payload || !win) return "UNAVAILABLE — no TLE window";
+  const base = Date.parse(payload.base_hour_utc || "");
+  const generated = Date.parse(payload.generated_utc || "");
+  const end = Date.parse(win.valid_end_utc || "");
+  if (![base, generated, end].every(Number.isFinite) || base > nowMs || generated > nowMs)
+    return "UNAVAILABLE — invalid forecast timestamps";
+  if (nowMs >= end) return "EXPIRED — forecast valid period ended";
+  if (nowMs - base >= 7200000) return "STALE — no recent hourly TLE update";
+  if (!Number.isFinite(win.n_members) || win.n_members <= 0) return "UNAVAILABLE — no usable TLE members";
+  return "";
+}
+var _tleAvailabilityRendered = "";
 function renderTleOnMap() {
   if (!_ensureTleGroups()) return;
   tleHeatGroup.clearLayers();
@@ -3395,7 +3410,7 @@ function renderTleOnMap() {
   }
   syncTleMapVisibility(true);
   const win = (tlePayload.windows || {})[tleActiveWin];
-  if (!win) return;
+  if (!win || _tlePublicAvailability(tlePayload, win)) return;
 
   const cells = win.heatmap_cells || [];
   for (let i = 0; i < cells.length; i++) {
@@ -3439,6 +3454,7 @@ function renderTleOnMap() {
 
 function zoomTleCandidate(candId) {
   const win = (tlePayload?.windows || {})[tleActiveWin];
+  if (_tlePublicAvailability(tlePayload, win)) return;
   const c = (win?.candidates || []).find(x => x.id === candId);
   if (!c) return;
   const b = L.geoJSON(c.geojson).getBounds();
@@ -3447,6 +3463,7 @@ function zoomTleCandidate(candId) {
 
 async function loadTleCandidateIntoEvaluator(candId) {
   const win = (tlePayload?.windows || {})[tleActiveWin];
+  if (_tlePublicAvailability(tlePayload, win)) return;
   const c = (win?.candidates || []).find(x => x.id === candId);
   if (!c) return;
   const box = document.getElementById("latlonInput");
@@ -3498,6 +3515,16 @@ function renderTleRecommenderUI() {
   }
   validEl.textContent = `${(win.valid_start_utc || "").slice(11,16)}-${(win.valid_end_utc || "").slice(11,16)} (${win.n_members}m)`;
 
+  const availability = _tlePublicAvailability(tlePayload, win);
+  _tleAvailabilityRendered = availability;
+  if (availability) {
+    validEl.textContent += " • NOT LIVE";
+    qEl.innerHTML = '<div style="padding:8px;border:1px solid #ff7777;color:#ff9999;background:#2a1820;border-radius:4px;"><b>' + availability + '</b><br>Last TLE base: ' + baseZ + '. Recommendations hidden until fresh guidance arrives.</div>';
+    return;
+  }
+  if ((window.__STATIC_MODE__ || window.__IS_STATIC_MODE__) && win.n_members < 12) {
+    validEl.textContent += " • PARTIAL MEMBERS";
+  }
   const cands = win.candidates || [];
   if (!cands.length) {
     qEl.innerHTML = `<div style="padding:8px;background:#08121c;border-radius:4px;border:1px solid rgba(255,255,255,0.08);color:#8fc7a3;">
@@ -3590,7 +3617,7 @@ async function refreshTleRecommender(forceRefresh = false) {
       const prevGen = tlePayload ? tlePayload.generated_utc : null;
       const prevBase = tlePayload ? tlePayload.base_hour_utc : null;
       tlePayload = d.payload;
-      if (forceRefresh || d.payload.generated_utc !== prevGen || d.payload.base_hour_utc !== prevBase) {
+      if (forceRefresh || d.payload.generated_utc !== prevGen || d.payload.base_hour_utc !== prevBase || _tlePublicAvailability(tlePayload, (tlePayload.windows || {})[tleActiveWin]) !== _tleAvailabilityRendered) {
         renderTleRecommenderUI();
         renderTleOnMap();
         if (typeof refreshTleVerification === "function") refreshTleVerification(false);
@@ -3625,6 +3652,11 @@ function updateAdvFilterBadge() {
 
 refreshTleRecommender(false);
 setInterval(() => { if (activeTab === "live") refreshTleRecommender(false); }, 600000);
+setInterval(() => {
+  if (!tlePayload || !(window.__STATIC_MODE__ || window.__IS_STATIC_MODE__)) return;
+  const state = _tlePublicAvailability(tlePayload, (tlePayload.windows || {})[tleActiveWin]);
+  if (state !== _tleAvailabilityRendered) { renderTleRecommenderUI(); renderTleOnMap(); }
+}, 30000);
 
 function syncScarsVisibility() {
   if (typeof scarLayer === "undefined" || !scarLayer || typeof map === "undefined" || !map) return;

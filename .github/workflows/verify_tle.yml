@@ -1,0 +1,79 @@
+name: Verify TLE history independently
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "50 1,7,13,19 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: wpc-aimetwatch-tle-verification
+  cancel-in-progress: false
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+  PYTHONUNBUFFERED: "1"
+  METWATCH_VERIFY_BUDGET_SEC: "480"
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.11"
+          cache: pip
+      - name: Install verification-only dependencies
+        run: pip install -q requests shapely
+      - name: Restore finalized IEM warning-window cache
+        uses: actions/cache/restore@v5
+        with:
+          path: benchmark_results/iem_sbw_cache.json
+          key: tle-iem-v1-${{ github.run_id }}
+          restore-keys: |
+            tle-iem-v1-
+      - name: Verify completed windows within budget
+        id: verification
+        shell: bash
+        run: |
+          set +e
+          python -u verify_tle_history.py
+          rc=$?
+          set -e
+          if [ "$rc" = 75 ]; then
+            echo "::warning::Verification pending; retained cache will resume next run"
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          elif [ "$rc" = 0 ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            exit "$rc"
+          fi
+      - name: Save resumable IEM cache
+        if: always() && hashFiles('benchmark_results/iem_sbw_cache.json') != ''
+        uses: actions/cache/save@v5
+        with:
+          path: benchmark_results/iem_sbw_cache.json
+          key: tle-iem-v1-${{ github.run_id }}
+      - name: Commit verification snapshot and TLE ledger only
+        if: steps.verification.outputs.ready == 'true'
+        run: |
+          cp benchmark_results/tle_verification_summary.json docs/data/tle_verification_summary.json
+          git config user.name "wpc-aimetwatch-bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add benchmark_results/tle_verification_summary.json docs/data/tle_verification_summary.json benchmark_results/ml_ledger_tle.jsonl
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -m "Independent TLE warning verification [skip ci]"
+          # The AI-ERO workflow separately owns the shared drift summary;
+          # the TLE verification snapshot includes the TLE drift metrics.
+          git restore --worktree -- benchmark_results/ml_drift_summary.json
+          pushed=0
+          for attempt in 1 2 3; do
+            if git pull --rebase --autostash origin main && git push origin HEAD:main; then pushed=1; break; fi
+            git rebase --abort 2>/dev/null || true
+            sleep 5
+          done
+          test "$pushed" = 1

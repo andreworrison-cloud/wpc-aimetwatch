@@ -14,6 +14,8 @@ concurrency:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: "true"
+  PYTHONUNBUFFERED: "1"
+  METWATCH_PUBLIC_TLE: "1"
 
 jobs:
   update-tle:
@@ -23,17 +25,18 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v5
 
-      - name: Setup Python 3.11
+      - name: Setup Python 3.12 (match fitted scikit-learn artifacts)
         uses: actions/setup-python@v6
         with:
-          python-version: "3.11"
+          python-version: "3.12"
           cache: "pip"
 
       - name: Install ecCodes & Python dependencies
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq libeccodes-dev libeccodes-tools
-          pip install -q -r requirements.txt
+          pip install -q -r requirements.txt 'scikit-learn==1.10.0'
+          python -c 'import sklearn; print("scikit-learn", sklearn.__version__); assert sklearn.__version__ == "1.10.0"'
 
       - name: Restore TLE slice cache
         uses: actions/cache@v5
@@ -46,26 +49,28 @@ jobs:
           restore-keys: |
             tle-cache-
 
-      - name: Run 12-Member TLE Recommender & Verification
+      - name: Run 12-Member TLE Recommender (forecast only)
         run: |
-          python tle_qpf_engine.py --verify || python tle_qpf_engine.py
-          python export_gh_pages.py --no-replay
+          python -u tle_qpf_engine.py
+          python -u export_gh_pages.py --tle-only
 
-      - name: Commit & Push Updated TLE + Verification Snapshots
+      - name: Commit & Push Updated TLE Forecast
         run: |
           git config user.name "wpc-aimetwatch-bot"
           git config user.email "actions@users.noreply.github.com"
-          git add docs/index.html docs/data/tle_latest.json docs/data/tle_verification_summary.json docs/data/live_layers_snapshot.json benchmark_results/tle_recommender_latest.json benchmark_results/tle_verification_summary.json benchmark_results/tle_recommender_history.jsonl benchmark_results/ml_ledger_tle.jsonl benchmark_results/ml_drift_summary.json docs/data/ml_drift_summary.json || true
+          git add docs/data/tle_latest.json benchmark_results/tle_recommender_latest.json benchmark_results/tle_recommender_history.jsonl
           if git diff --cached --quiet; then
             echo "No TLE changes to commit."
           else
-            git commit -m "Hourly TLE & Verification update ($(date -u '+%Y-%m-%d %H:%MZ')) [skip ci]"
+            git commit -m "Hourly TLE forecast update ($(date -u '+%Y-%m-%d %H:%MZ')) [skip ci]"
             git checkout -- .
+            pushed=0
             for attempt in 1 2 3; do
-              git pull --rebase --autostash -X theirs origin main && git push origin main && break
+              if git pull --rebase --autostash origin main && git push origin HEAD:main; then pushed=1; break; fi
               git rebase --abort 2>/dev/null || true
               sleep 5
             done
+            test "$pushed" = 1
           fi
 
       - name: Configure GitHub Pages

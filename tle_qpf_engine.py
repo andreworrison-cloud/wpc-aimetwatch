@@ -1547,6 +1547,8 @@ def _evaluate_window(
         )
 
         try:
+            if _os_tle.environ.get("METWATCH_PUBLIC_TLE") == "1":
+                raise RuntimeError("WeatherNext 3 disabled on public forecast")
             import wn3_stacking as _wn3s
             _qpf_tmp = {
                 "med_peak_3hr_in": round(float(np.median(m_p3s)), 2),
@@ -1746,6 +1748,8 @@ def run_tle_recommender(
         f_henv = ex.submit(_safe_fetch_hrrr_env, hist_t)
         f_lc = ex.submit(_safe_fetch_lightningcast, hist_t)
         def _safe_wn3_tle():
+            if _os_tle.environ.get("METWATCH_PUBLIC_TLE") == "1":
+                return {"active": False, "members_0_6": [], "members_6_12": [], "note": "Disabled for public TLE"}
             if is_historical:
                 return {"active": False, "members_0_6": [], "members_6_12": [], "note": "Historical"}
             try:
@@ -1766,6 +1770,7 @@ def run_tle_recommender(
         lc_res = f_lc.result()
         wn3_tle = f_wn3.result()
 
+    if verbose: print(f"  Input discovery completed in {time.time() - t_start:.1f}s", flush=True)
     all_cycles = hrrr_cycles + rrfs_cycles
     if verbose:
         print(f"  HRRR cycles ({len(hrrr_cycles)}): {[c['cycle_id'][-4:] + 'Z' for c in hrrr_cycles]}")
@@ -1837,6 +1842,7 @@ def run_tle_recommender(
     else:
         mw = mw_mod
 
+    if verbose: print("  Evaluating 0–6h window", flush=True)
     win_0_6 = _evaluate_window(
         "ACT_NOW_0_6H",
         "0-6 hr Act Now",
@@ -1854,6 +1860,7 @@ def run_tle_recommender(
         hrrr_env=hrrr_env,
         lc_res=lc_res,
     )
+    if verbose: print("  Evaluating 6–12h window", flush=True)
     win_6_12 = _evaluate_window(
         "PRE_STAGE_6_12H",
         "6-12 hr Pre-Stage",
@@ -1924,13 +1931,8 @@ def run_tle_recommender(
                     f"3h={qs['med_peak_3hr_in']}\" 6h={qs['med_total_max_in']}\" FFG={qs['med_ffg_pct']:.0f}% | "
                     f"MRMS3h={qs['mrms_3hr_max_in']}\" | {c['mpd_status']}"
                 )
-    if not is_historical:
-        if _IS_CI_ENV:
-            try:
-                import verify_tle_history as _auto_vth
-                _auto_vth.verify_all(verbose=False)
-            except Exception:
-                pass
+    # CI forecast publication must never wait on historical warning verification.
+    # Explicit --verify is still available; the dedicated verifier owns its writes.
     return payload
 
 

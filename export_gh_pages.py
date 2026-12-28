@@ -168,6 +168,38 @@ def export_live_snapshot() -> None:
     print(f"  [OK] live_layers_snapshot.json ({p_live.stat().st_size / 1024:.1f} KB | ERO={n_ero} MPD={n_mpd} Alerts={n_alt} LC={n_lc}@{lc_ts})")
 
 
+def export_tle_only() -> None:
+    """Publish only a newly generated public TLE snapshot, not ancillary feeds."""
+    src = BENCH_DIR / "tle_recommender_latest.json"
+    payload = json.loads(src.read_text(encoding="utf-8"))
+    now = datetime.now(timezone.utc)
+    generated = datetime.fromisoformat(payload["generated_utc"].replace("Z", "+00:00"))
+    base = datetime.fromisoformat(payload["base_hour_utc"].replace("Z", "+00:00"))
+    if payload.get("backfill") or not 0 <= (now - generated).total_seconds() <= 1800:
+        raise ValueError("Refusing historical or stale TLE as a new live publication")
+    if not 0 <= (now - base).total_seconds() <= 7200:
+        raise ValueError("TLE base hour not current")
+    from datetime import timedelta
+    if set(payload["windows"]) != {"ACT_NOW_0_6H", "PRE_STAGE_6_12H"}:
+        raise ValueError("Missing TLE forecast window")
+    if (payload.get("feeds") or {}).get("wn3_active"):
+        raise ValueError("Restricted WeatherNext 3 is not permitted in the public TLE")
+    for key, offset in (("ACT_NOW_0_6H", 0), ("PRE_STAGE_6_12H", 6)):
+        win = payload["windows"][key]
+        start = datetime.fromisoformat(win["valid_start_utc"].replace("Z", "+00:00"))
+        end = datetime.fromisoformat(win["valid_end_utc"].replace("Z", "+00:00"))
+        if start != base + timedelta(hours=offset) or end != start + timedelta(hours=6):
+            raise ValueError(f"Invalid TLE valid interval: {key}")
+        if not 0 <= win["n_hrrr"] <= 6 or not 0 <= win["n_rrfs"] <= 6 or win.get("n_wn3", 0) or win["n_members"] != win["n_hrrr"] + win["n_rrfs"]:
+            raise ValueError(f"Invalid public TLE member denominator: {key}")
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    dest = DATA_DIR / "tle_latest.json"
+    tmp = dest.with_suffix(".tmp")
+    tmp.write_text(json.dumps(payload), encoding="utf-8")
+    tmp.replace(dest)
+    print(f"  [OK] TLE-only export: {payload['base_hour_utc']} generated {payload['generated_utc']}", flush=True)
+
+
 def export_all(max_bench_mb: float = 18.0, skip_replay: bool = False) -> None:
     import metwatch_web as mw
 
@@ -235,10 +267,13 @@ def export_all(max_bench_mb: float = 18.0, skip_replay: bool = False) -> None:
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
+    ap.add_argument("--tle-only", action="store_true")
     ap.add_argument("--live-only", action="store_true")
     ap.add_argument("--no-replay", action="store_true")
     args = ap.parse_args()
-    if args.live_only:
+    if args.tle_only:
+        export_tle_only()
+    elif args.live_only:
         export_live_snapshot()
     else:
         export_all(skip_replay=args.no_replay)

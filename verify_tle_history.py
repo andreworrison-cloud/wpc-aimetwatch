@@ -12,6 +12,7 @@ Usage:  python verify_tle_history.py
 from __future__ import annotations
 
 import json
+import os
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -27,6 +28,16 @@ HIST_PATH = ROOT / "benchmark_results" / "tle_recommender_history.jsonl"
 VERIF_OUT_PATH = ROOT / "benchmark_results" / "tle_verification_summary.json"
 IEM_CACHE_FILE = ROOT / "benchmark_results" / "iem_sbw_cache.json"
 HDR = {"User-Agent": "WPC-MetWatch-TLE-Verifier/2.1 (weather.gov)"}
+_IEM_CACHE = None
+_VERIFY_DEADLINE = None
+
+class VerificationBudgetExhausted(RuntimeError):
+    """Cached results remain resumable; never publish an interrupted scorecard."""
+
+
+def _remaining_budget() -> float:
+    return float("inf") if _VERIFY_DEADLINE is None else _VERIFY_DEADLINE - time.monotonic()
+
 
 # Strictly CONUS bounding box so AK/HI/PR/Guam FFWs do not register as CONUS misses
 CONUS_LAT_MIN, CONUS_LAT_MAX = 24.0, 50.0
@@ -95,20 +106,28 @@ def _resilient_iem_sbw_get(url: str, **kwargs: Any) -> _IemCachedResp:
     sts_dt = _parse_iso(sts_s)
     ets_dt = _parse_iso(ets_s)
 
-    cache: Dict[str, Any] = {}
-    if IEM_CACHE_FILE.exists():
+    global _IEM_CACHE
+    if _IEM_CACHE is None:
         try:
-            cache = json.loads(IEM_CACHE_FILE.read_text(encoding="utf-8"))
+            _IEM_CACHE = json.loads(IEM_CACHE_FILE.read_text(encoding="utf-8")) if IEM_CACHE_FILE.exists() else {}
         except Exception:
-            cache = {}
+            _IEM_CACHE = {}
+    cache = _IEM_CACHE
 
     if ckey in cache and cache[ckey].get("finalized"):
         return _IemCachedResp(cache[ckey]["payload"])
 
+    if _remaining_budget() <= 2:
+        raise VerificationBudgetExhausted("Verification fetch budget reached; resume from cache")
     kwargs["timeout"] = max(float(kwargs.get("timeout") or 0), 30.0)
+    normal_timeout = kwargs["timeout"]
     raw_js = None
     last_err: Optional[Exception] = None
     for attempt in range(4):
+        remaining = _remaining_budget()
+        if remaining <= 2:
+            raise VerificationBudgetExhausted("Verification fetch budget reached; resume from cache")
+        kwargs["timeout"] = min(normal_timeout, max(1, remaining - 1))
         try:
             r = requests.get(url, **kwargs)
             if r.status_code == 200 and r.text.lstrip().startswith("{"):
@@ -119,7 +138,7 @@ def _resilient_iem_sbw_get(url: str, **kwargs: Any) -> _IemCachedResp:
         except Exception as exc:
             last_err = exc
         if attempt < 3:
-            time.sleep(1.5 * (2 ** attempt))
+            time.sleep(max(0, min(1.5 * (2 ** attempt), _remaining_budget() - 1)))
 
     if raw_js is None:
         if ckey in cache and "payload" in cache[ckey]:
@@ -153,7 +172,9 @@ def _resilient_iem_sbw_get(url: str, **kwargs: Any) -> _IemCachedResp:
     }
     try:
         IEM_CACHE_FILE.parent.mkdir(parents=True, exist_ok=True)
-        IEM_CACHE_FILE.write_text(json.dumps(cache), encoding="utf-8")
+        tmp = IEM_CACHE_FILE.with_suffix(".tmp")
+        tmp.write_text(json.dumps(cache), encoding="utf-8")
+        tmp.replace(IEM_CACHE_FILE)
     except Exception:
         pass
 
@@ -173,6 +194,8 @@ def fetch_iem_ffw_details(start_utc: datetime, end_utc: datetime) -> Tuple[Optio
     try:
         r = _resilient_iem_sbw_get(url, params=params, headers=HDR, timeout=30)
         feats = r.json().get("features") or []
+    except VerificationBudgetExhausted:
+        raise
     except Exception as exc:
         print(f"  [WARN] IEM SBW query failed ({start_utc}..{end_utc}): {exc}")
         return None, False
@@ -275,6 +298,10 @@ def _tier_bucket_stats(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
 
 
 def verify_all(verbose: bool = True) -> Dict[str, Any]:
+    global _IEM_CACHE, _VERIFY_DEADLINE
+    _IEM_CACHE = None
+    budget = int(os.environ.get("METWATCH_VERIFY_BUDGET_SEC", "0"))
+    _VERIFY_DEADLINE = time.monotonic() + budget if budget > 0 else None
     if not HIST_PATH.exists():
         if verbose:
             print("No tle_recommender_history.jsonl found yet.")
@@ -527,4 +554,8 @@ def verify_all(verbose: bool = True) -> Dict[str, Any]:
 
 
 if __name__ == "__main__":
-    verify_all(verbose=True)
+    try:
+        verify_all(verbose=True)
+    except VerificationBudgetExhausted as exc:
+        print(f"VERIFICATION_PENDING: {exc}", flush=True)
+        raise SystemExit(75)
