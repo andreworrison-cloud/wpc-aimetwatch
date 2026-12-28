@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-28T06:30:47Z",
+  "updated_utc": "2026-12-28T06:36:57Z",
   "tle_7d": {
     "status": "DRIFT_ALERT",
     "n_candidates": 216,
@@ -109,7 +109,7 @@
     ]
   },
   "ai_ero": {
-    "archived_snapshots": 215,
+    "archived_snapshots": 220,
     "verified_days_total": 155,
     "by_lead_day": {
       "D1": {
