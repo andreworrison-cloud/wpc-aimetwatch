@@ -1,20 +1,20 @@
 {
-  "updated_utc": "2026-12-29T15:37:26Z",
+  "updated_utc": "2026-12-29T18:37:08Z",
   "tle_7d": {
     "status": "DRIFT_ALERT",
-    "n_candidates": 281,
+    "n_candidates": 298,
     "n_missed_ffw": 23,
-    "hit_rate_pct": 55.5,
-    "mean_pred_pct": 37.1,
-    "bias_pct": -18.5,
-    "brier_any": 0.189,
-    "bss_vs_prod_climo": 0.288,
+    "hit_rate_pct": 52.3,
+    "mean_pred_pct": 35.6,
+    "bias_pct": -16.8,
+    "brier_any": 0.179,
+    "bss_vs_prod_climo": 0.355,
     "reliability_bins": [
       {
         "bin": "0-25%",
-        "n": 132,
-        "pred_pct": 16.4,
-        "obs_pct": 23.5
+        "n": 149,
+        "pred_pct": 15.8,
+        "obs_pct": 20.8
       },
       {
         "bin": "25-50%",
@@ -38,19 +38,19 @@
   },
   "tle_30d": {
     "status": "WATCH_BIAS",
-    "n_candidates": 350,
+    "n_candidates": 367,
     "n_missed_ffw": 28,
-    "hit_rate_pct": 50.3,
-    "mean_pred_pct": 37.9,
-    "bias_pct": -12.4,
-    "brier_any": 0.1766,
-    "bss_vs_prod_climo": 0.381,
+    "hit_rate_pct": 48.0,
+    "mean_pred_pct": 36.6,
+    "bias_pct": -11.3,
+    "brier_any": 0.1691,
+    "bss_vs_prod_climo": 0.425,
     "reliability_bins": [
       {
         "bin": "0-25%",
-        "n": 160,
-        "pred_pct": 17.0,
-        "obs_pct": 19.4
+        "n": 177,
+        "pred_pct": 16.5,
+        "obs_pct": 17.5
       },
       {
         "bin": "25-50%",
@@ -74,19 +74,19 @@
   },
   "tle_all": {
     "status": "WATCH_BIAS",
-    "n_candidates": 350,
+    "n_candidates": 367,
     "n_missed_ffw": 28,
-    "hit_rate_pct": 50.3,
-    "mean_pred_pct": 37.9,
-    "bias_pct": -12.4,
-    "brier_any": 0.1766,
-    "bss_vs_prod_climo": 0.381,
+    "hit_rate_pct": 48.0,
+    "mean_pred_pct": 36.6,
+    "bias_pct": -11.3,
+    "brier_any": 0.1691,
+    "bss_vs_prod_climo": 0.425,
     "reliability_bins": [
       {
         "bin": "0-25%",
-        "n": 160,
-        "pred_pct": 17.0,
-        "obs_pct": 19.4
+        "n": 177,
+        "pred_pct": 16.5,
+        "obs_pct": 17.5
       },
       {
         "bin": "25-50%",
@@ -109,7 +109,7 @@
     ]
   },
   "ai_ero": {
-    "archived_snapshots": 245,
+    "archived_snapshots": 250,
     "verified_days_total": 195,
     "by_lead_day": {
       "D1": {
