@@ -1,13 +1,13 @@
 {
-  "updated_utc": "2026-12-30T09:36:44Z",
+  "updated_utc": "2026-12-30T12:36:48Z",
   "tle_7d": {
     "status": "WATCH_BIAS",
-    "n_candidates": 310,
+    "n_candidates": 304,
     "n_missed_ffw": 17,
-    "hit_rate_pct": 45.8,
-    "mean_pred_pct": 31.8,
-    "bias_pct": -14.0,
-    "brier_any": 0.1698,
+    "hit_rate_pct": 44.7,
+    "mean_pred_pct": 30.9,
+    "bias_pct": -13.8,
+    "brier_any": 0.1722,
     "bss_vs_prod_climo": 0.438,
     "reliability_bins": [
       {
@@ -24,14 +24,14 @@
       },
       {
         "bin": "50-75%",
-        "n": 25,
-        "pred_pct": 66.4,
-        "obs_pct": 96.0
+        "n": 23,
+        "pred_pct": 66.0,
+        "obs_pct": 95.7
       },
       {
         "bin": "75-100%",
-        "n": 37,
-        "pred_pct": 89.6,
+        "n": 33,
+        "pred_pct": 90.1,
         "obs_pct": 100.0
       }
     ]
@@ -109,32 +109,32 @@
     ]
   },
   "ai_ero": {
-    "archived_snapshots": 260,
-    "verified_days_total": 195,
+    "archived_snapshots": 265,
+    "verified_days_total": 209,
     "by_lead_day": {
       "D1": {
+        "verified_days": 50,
+        "corridors_scored": 0,
+        "corridor_hit_pct": null,
+        "mean_brier_day": 0.2681
+      },
+      "D2": {
         "verified_days": 47,
         "corridors_scored": 0,
         "corridor_hit_pct": null,
-        "mean_brier_day": 0.2626
+        "mean_brier_day": 0.258
       },
-      "D2": {
+      "D3": {
         "verified_days": 43,
         "corridors_scored": 0,
         "corridor_hit_pct": null,
-        "mean_brier_day": 0.2566
-      },
-      "D3": {
-        "verified_days": 39,
-        "corridors_scored": 0,
-        "corridor_hit_pct": null,
-        "mean_brier_day": 0.2432
+        "mean_brier_day": 0.2423
       },
       "D4": {
-        "verified_days": 35,
+        "verified_days": 38,
         "corridors_scored": 0,
         "corridor_hit_pct": null,
-        "mean_brier_day": 0.2506
+        "mean_brier_day": 0.2548
       },
       "D5": {
         "verified_days": 31,
