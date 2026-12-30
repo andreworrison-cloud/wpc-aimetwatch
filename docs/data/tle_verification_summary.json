@@ -1,15 +1,15 @@
 {
-  "checked_utc": "2026-12-30T08:42:45Z",
-  "archived_scans": 228,
-  "completed_candidates": 407,
-  "pending_candidates": 29,
+  "checked_utc": "2026-12-30T20:28:15Z",
+  "archived_scans": 240,
+  "completed_candidates": 442,
+  "pending_candidates": 21,
   "retry_windows": 0,
   "tier_stats": {
     "ISSUE_HIGH": {
-      "hits": 77,
-      "total": 83,
-      "hit_rate_pct": 92.8,
-      "mean_pred_pct": 81.1
+      "hits": 79,
+      "total": 85,
+      "hit_rate_pct": 92.9,
+      "mean_pred_pct": 80.6
     },
     "LIKELY_MOD": {
       "hits": 30,
@@ -18,36 +18,36 @@
       "mean_pred_pct": 45.0
     },
     "ACTIONABLE": {
-      "hits": 107,
-      "total": 115,
-      "hit_rate_pct": 93.0,
-      "mean_pred_pct": 71.1
+      "hits": 109,
+      "total": 117,
+      "hit_rate_pct": 93.2,
+      "mean_pred_pct": 70.8
     },
     "MONITOR_LOW": {
-      "hits": 80,
-      "total": 292,
+      "hits": 89,
+      "total": 325,
       "hit_rate_pct": 27.4,
-      "mean_pred_pct": 19.8
+      "mean_pred_pct": 20.6
     },
     "ALL": {
-      "hits": 187,
-      "total": 407,
-      "hit_rate_pct": 45.9,
-      "mean_pred_pct": 34.3
+      "hits": 198,
+      "total": 442,
+      "hit_rate_pct": 44.8,
+      "mean_pred_pct": 33.9
     }
   },
   "conus_ffw_pod": {
-    "total_conus_ffw": 102,
-    "captured_actionable": 81,
-    "captured_any": 90,
-    "missed_count": 12,
-    "pod_actionable_pct": 79.4,
-    "pod_any_pct": 88.2,
+    "total_conus_ffw": 104,
+    "captured_actionable": 87,
+    "captured_any": 93,
+    "missed_count": 11,
+    "pod_actionable_pct": 83.7,
+    "pod_any_pct": 89.4,
     "captured_by_tier": {
-      "ISSUE_HIGH": 76,
+      "ISSUE_HIGH": 82,
       "LIKELY_MOD": 5,
-      "MONITOR_LOW": 9,
-      "MISSED": 12
+      "MONITOR_LOW": 6,
+      "MISSED": 11
     },
     "missed_events": [
       {
@@ -291,24 +291,6 @@
           "03:00",
           "04:00",
           "05:00"
-        ]
-      },
-      {
-        "eid": "MTR_2026_10",
-        "label": "MTR#10",
-        "wfo": "MTR",
-        "eventid": 10,
-        "issue_utc": "2026-12-30T07:48:00Z",
-        "expire_utc": "2026-12-30T10:45:00Z",
-        "centroid": [
-          36.25,
-          -121.71
-        ],
-        "is_con": true,
-        "is_ffe": false,
-        "miss_reason": "OUTSIDE_BOX",
-        "covering_hours": [
-          "02:00"
         ]
       }
     ]
@@ -9817,6 +9799,35 @@
       "hit_ffe": false
     },
     {
+      "base_hour_utc": "2026-12-29T21:00Z",
+      "window_id": "PRE_STAGE_6_12H",
+      "window_kind": "6-12h",
+      "valid_window": "03:00-09:00",
+      "domain": "West Coast",
+      "centroid": [
+        38.06,
+        -120.9
+      ],
+      "rec_tier": "MONITOR_LOW",
+      "pred_any_pct": 25.3,
+      "pred_con_pct": 20.8,
+      "pred_ffe_pct": 1.4,
+      "obs_any_ffw": 6,
+      "obs_con_ffw": 2,
+      "obs_ffe": 0,
+      "matched_wfos": [
+        "MTR#4",
+        "MTR#5",
+        "MTR#7",
+        "MTR#8",
+        "MTR#9",
+        "MTR#10"
+      ],
+      "hit_any": true,
+      "hit_con": true,
+      "hit_ffe": false
+    },
+    {
       "base_hour_utc": "2026-12-29T22:00Z",
       "window_id": "ACT_NOW_0_6H",
       "window_kind": "0-6h",
@@ -9865,6 +9876,56 @@
       "hit_ffe": false
     },
     {
+      "base_hour_utc": "2026-12-29T22:00Z",
+      "window_id": "PRE_STAGE_6_12H",
+      "window_kind": "6-12h",
+      "valid_window": "04:00-10:00",
+      "domain": "West Coast",
+      "centroid": [
+        36.79,
+        -121.77
+      ],
+      "rec_tier": "MONITOR_LOW",
+      "pred_any_pct": 24.9,
+      "pred_con_pct": 22.5,
+      "pred_ffe_pct": 1.3,
+      "obs_any_ffw": 5,
+      "obs_con_ffw": 2,
+      "obs_ffe": 0,
+      "matched_wfos": [
+        "MTR#7",
+        "MTR#8",
+        "MTR#9",
+        "MTR#10",
+        "MTR#11"
+      ],
+      "hit_any": true,
+      "hit_con": true,
+      "hit_ffe": false
+    },
+    {
+      "base_hour_utc": "2026-12-29T22:00Z",
+      "window_id": "PRE_STAGE_6_12H",
+      "window_kind": "6-12h",
+      "valid_window": "04:00-10:00",
+      "domain": "West Coast",
+      "centroid": [
+        38.63,
+        -120.36
+      ],
+      "rec_tier": "MONITOR_LOW",
+      "pred_any_pct": 17.1,
+      "pred_con_pct": 10.2,
+      "pred_ffe_pct": 1.0,
+      "obs_any_ffw": 0,
+      "obs_con_ffw": 0,
+      "obs_ffe": 0,
+      "matched_wfos": [],
+      "hit_any": false,
+      "hit_con": false,
+      "hit_ffe": false
+    },
+    {
       "base_hour_utc": "2026-12-29T23:00Z",
       "window_id": "ACT_NOW_0_6H",
       "window_kind": "0-6h",
@@ -9904,6 +9965,56 @@
       "pred_any_pct": 7.8,
       "pred_con_pct": 4.4,
       "pred_ffe_pct": 1.4,
+      "obs_any_ffw": 0,
+      "obs_con_ffw": 0,
+      "obs_ffe": 0,
+      "matched_wfos": [],
+      "hit_any": false,
+      "hit_con": false,
+      "hit_ffe": false
+    },
+    {
+      "base_hour_utc": "2026-12-29T23:00Z",
+      "window_id": "PRE_STAGE_6_12H",
+      "window_kind": "6-12h",
+      "valid_window": "05:00-11:00",
+      "domain": "West Coast",
+      "centroid": [
+        36.63,
+        -121.73
+      ],
+      "rec_tier": "MONITOR_LOW",
+      "pred_any_pct": 26.5,
+      "pred_con_pct": 21.8,
+      "pred_ffe_pct": 1.7,
+      "obs_any_ffw": 5,
+      "obs_con_ffw": 2,
+      "obs_ffe": 0,
+      "matched_wfos": [
+        "MTR#7",
+        "MTR#8",
+        "MTR#9",
+        "MTR#10",
+        "MTR#11"
+      ],
+      "hit_any": true,
+      "hit_con": true,
+      "hit_ffe": false
+    },
+    {
+      "base_hour_utc": "2026-12-29T23:00Z",
+      "window_id": "PRE_STAGE_6_12H",
+      "window_kind": "6-12h",
+      "valid_window": "05:00-11:00",
+      "domain": "West Coast",
+      "centroid": [
+        38.34,
+        -120.07
+      ],
+      "rec_tier": "MONITOR_LOW",
+      "pred_any_pct": 17.2,
+      "pred_con_pct": 9.9,
+      "pred_ffe_pct": 1.3,
       "obs_any_ffw": 0,
       "obs_con_ffw": 0,
       "obs_ffe": 0,
@@ -9964,6 +10075,53 @@
       "hit_ffe": false
     },
     {
+      "base_hour_utc": "2026-12-30T00:00Z",
+      "window_id": "PRE_STAGE_6_12H",
+      "window_kind": "6-12h",
+      "valid_window": "06:00-12:00",
+      "domain": "West Coast",
+      "centroid": [
+        36.21,
+        -121.51
+      ],
+      "rec_tier": "MONITOR_LOW",
+      "pred_any_pct": 28.4,
+      "pred_con_pct": 24.6,
+      "pred_ffe_pct": 2.2,
+      "obs_any_ffw": 2,
+      "obs_con_ffw": 2,
+      "obs_ffe": 0,
+      "matched_wfos": [
+        "MTR#10",
+        "MTR#11"
+      ],
+      "hit_any": true,
+      "hit_con": true,
+      "hit_ffe": false
+    },
+    {
+      "base_hour_utc": "2026-12-30T00:00Z",
+      "window_id": "PRE_STAGE_6_12H",
+      "window_kind": "6-12h",
+      "valid_window": "06:00-12:00",
+      "domain": "West Coast",
+      "centroid": [
+        38.12,
+        -119.85
+      ],
+      "rec_tier": "MONITOR_LOW",
+      "pred_any_pct": 18.9,
+      "pred_con_pct": 15.8,
+      "pred_ffe_pct": 1.5,
+      "obs_any_ffw": 0,
+      "obs_con_ffw": 0,
+      "obs_ffe": 0,
+      "matched_wfos": [],
+      "hit_any": false,
+      "hit_con": false,
+      "hit_ffe": false
+    },
+    {
       "base_hour_utc": "2026-12-30T01:00Z",
       "window_id": "ACT_NOW_0_6H",
       "window_kind": "0-6h",
@@ -10006,6 +10164,53 @@
       "pred_any_pct": 7.0,
       "pred_con_pct": 3.3,
       "pred_ffe_pct": 1.2,
+      "obs_any_ffw": 0,
+      "obs_con_ffw": 0,
+      "obs_ffe": 0,
+      "matched_wfos": [],
+      "hit_any": false,
+      "hit_con": false,
+      "hit_ffe": false
+    },
+    {
+      "base_hour_utc": "2026-12-30T01:00Z",
+      "window_id": "PRE_STAGE_6_12H",
+      "window_kind": "6-12h",
+      "valid_window": "07:00-13:00",
+      "domain": "West Coast",
+      "centroid": [
+        36.15,
+        -121.49
+      ],
+      "rec_tier": "MONITOR_LOW",
+      "pred_any_pct": 30.8,
+      "pred_con_pct": 27.1,
+      "pred_ffe_pct": 2.0,
+      "obs_any_ffw": 2,
+      "obs_con_ffw": 2,
+      "obs_ffe": 0,
+      "matched_wfos": [
+        "MTR#10",
+        "MTR#11"
+      ],
+      "hit_any": true,
+      "hit_con": true,
+      "hit_ffe": false
+    },
+    {
+      "base_hour_utc": "2026-12-30T01:00Z",
+      "window_id": "PRE_STAGE_6_12H",
+      "window_kind": "6-12h",
+      "valid_window": "07:00-13:00",
+      "domain": "West Coast",
+      "centroid": [
+        37.86,
+        -119.69
+      ],
+      "rec_tier": "MONITOR_LOW",
+      "pred_any_pct": 23.1,
+      "pred_con_pct": 20.2,
+      "pred_ffe_pct": 1.6,
       "obs_any_ffw": 0,
       "obs_con_ffw": 0,
       "obs_ffe": 0,
@@ -10108,76 +10313,675 @@
       "hit_any": false,
       "hit_con": false,
       "hit_ffe": false
+    },
+    {
+      "base_hour_utc": "2026-12-30T02:00Z",
+      "window_id": "PRE_STAGE_6_12H",
+      "window_kind": "6-12h",
+      "valid_window": "08:00-14:00",
+      "domain": "West Coast",
+      "centroid": [
+        37.73,
+        -119.59
+      ],
+      "rec_tier": "MONITOR_LOW",
+      "pred_any_pct": 27.2,
+      "pred_con_pct": 23.5,
+      "pred_ffe_pct": 1.8,
+      "obs_any_ffw": 0,
+      "obs_con_ffw": 0,
+      "obs_ffe": 0,
+      "matched_wfos": [],
+      "hit_any": false,
+      "hit_con": false,
+      "hit_ffe": false
+    },
+    {
+      "base_hour_utc": "2026-12-30T02:00Z",
+      "window_id": "PRE_STAGE_6_12H",
+      "window_kind": "6-12h",
+      "valid_window": "08:00-14:00",
+      "domain": "West Coast",
+      "centroid": [
+        36.14,
+        -121.52
+      ],
+      "rec_tier": "MONITOR_LOW",
+      "pred_any_pct": 27.5,
+      "pred_con_pct": 25.4,
+      "pred_ffe_pct": 1.9,
+      "obs_any_ffw": 2,
+      "obs_con_ffw": 2,
+      "obs_ffe": 0,
+      "matched_wfos": [
+        "MTR#10",
+        "MTR#11"
+      ],
+      "hit_any": true,
+      "hit_con": true,
+      "hit_ffe": false
+    },
+    {
+      "base_hour_utc": "2026-12-30T03:00Z",
+      "window_id": "ACT_NOW_0_6H",
+      "window_kind": "0-6h",
+      "valid_window": "03:00-09:00",
+      "domain": "West Coast",
+      "centroid": [
+        36.85,
+        -121.85
+      ],
+      "rec_tier": "MONITOR_LOW",
+      "pred_any_pct": 33.8,
+      "pred_con_pct": 28.9,
+      "pred_ffe_pct": 1.4,
+      "obs_any_ffw": 4,
+      "obs_con_ffw": 1,
+      "obs_ffe": 0,
+      "matched_wfos": [
+        "MTR#7",
+        "MTR#8",
+        "MTR#9",
+        "MTR#10"
+      ],
+      "hit_any": true,
+      "hit_con": true,
+      "hit_ffe": false
+    },
+    {
+      "base_hour_utc": "2026-12-30T03:00Z",
+      "window_id": "ACT_NOW_0_6H",
+      "window_kind": "0-6h",
+      "valid_window": "03:00-09:00",
+      "domain": "West Coast",
+      "centroid": [
+        37.46,
+        -119.71
+      ],
+      "rec_tier": "MONITOR_LOW",
+      "pred_any_pct": 16.6,
+      "pred_con_pct": 14.0,
+      "pred_ffe_pct": 1.3,
+      "obs_any_ffw": 0,
+      "obs_con_ffw": 0,
+      "obs_ffe": 0,
+      "matched_wfos": [],
+      "hit_any": false,
+      "hit_con": false,
+      "hit_ffe": false
+    },
+    {
+      "base_hour_utc": "2026-12-30T03:00Z",
+      "window_id": "ACT_NOW_0_6H",
+      "window_kind": "0-6h",
+      "valid_window": "03:00-09:00",
+      "domain": "West Coast",
+      "centroid": [
+        38.73,
+        -120.75
+      ],
+      "rec_tier": "MONITOR_LOW",
+      "pred_any_pct": 15.8,
+      "pred_con_pct": 9.5,
+      "pred_ffe_pct": 1.4,
+      "obs_any_ffw": 0,
+      "obs_con_ffw": 0,
+      "obs_ffe": 0,
+      "matched_wfos": [],
+      "hit_any": false,
+      "hit_con": false,
+      "hit_ffe": false
+    },
+    {
+      "base_hour_utc": "2026-12-30T03:00Z",
+      "window_id": "PRE_STAGE_6_12H",
+      "window_kind": "6-12h",
+      "valid_window": "09:00-15:00",
+      "domain": "West Coast",
+      "centroid": [
+        37.6,
+        -119.45
+      ],
+      "rec_tier": "MONITOR_LOW",
+      "pred_any_pct": 30.0,
+      "pred_con_pct": 26.5,
+      "pred_ffe_pct": 1.9,
+      "obs_any_ffw": 0,
+      "obs_con_ffw": 0,
+      "obs_ffe": 0,
+      "matched_wfos": [],
+      "hit_any": false,
+      "hit_con": false,
+      "hit_ffe": false
+    },
+    {
+      "base_hour_utc": "2026-12-30T04:00Z",
+      "window_id": "ACT_NOW_0_6H",
+      "window_kind": "0-6h",
+      "valid_window": "04:00-10:00",
+      "domain": "West Coast",
+      "centroid": [
+        36.78,
+        -121.76
+      ],
+      "rec_tier": "MONITOR_LOW",
+      "pred_any_pct": 35.3,
+      "pred_con_pct": 29.9,
+      "pred_ffe_pct": 1.5,
+      "obs_any_ffw": 5,
+      "obs_con_ffw": 2,
+      "obs_ffe": 0,
+      "matched_wfos": [
+        "MTR#7",
+        "MTR#8",
+        "MTR#9",
+        "MTR#10",
+        "MTR#11"
+      ],
+      "hit_any": true,
+      "hit_con": true,
+      "hit_ffe": false
+    },
+    {
+      "base_hour_utc": "2026-12-30T04:00Z",
+      "window_id": "ACT_NOW_0_6H",
+      "window_kind": "0-6h",
+      "valid_window": "04:00-10:00",
+      "domain": "West Coast",
+      "centroid": [
+        37.89,
+        -119.84
+      ],
+      "rec_tier": "MONITOR_LOW",
+      "pred_any_pct": 17.4,
+      "pred_con_pct": 14.5,
+      "pred_ffe_pct": 1.4,
+      "obs_any_ffw": 0,
+      "obs_con_ffw": 0,
+      "obs_ffe": 0,
+      "matched_wfos": [],
+      "hit_any": false,
+      "hit_con": false,
+      "hit_ffe": false
+    },
+    {
+      "base_hour_utc": "2026-12-30T04:00Z",
+      "window_id": "PRE_STAGE_6_12H",
+      "window_kind": "6-12h",
+      "valid_window": "10:00-16:00",
+      "domain": "West Coast",
+      "centroid": [
+        37.66,
+        -119.51
+      ],
+      "rec_tier": "MONITOR_LOW",
+      "pred_any_pct": 31.5,
+      "pred_con_pct": 30.4,
+      "pred_ffe_pct": 2.2,
+      "obs_any_ffw": 0,
+      "obs_con_ffw": 0,
+      "obs_ffe": 0,
+      "matched_wfos": [],
+      "hit_any": false,
+      "hit_con": false,
+      "hit_ffe": false
+    },
+    {
+      "base_hour_utc": "2026-12-30T05:00Z",
+      "window_id": "ACT_NOW_0_6H",
+      "window_kind": "0-6h",
+      "valid_window": "05:00-11:00",
+      "domain": "West Coast",
+      "centroid": [
+        37.82,
+        -119.83
+      ],
+      "rec_tier": "MONITOR_LOW",
+      "pred_any_pct": 22.0,
+      "pred_con_pct": 15.0,
+      "pred_ffe_pct": 1.4,
+      "obs_any_ffw": 0,
+      "obs_con_ffw": 0,
+      "obs_ffe": 0,
+      "matched_wfos": [],
+      "hit_any": false,
+      "hit_con": false,
+      "hit_ffe": false
+    },
+    {
+      "base_hour_utc": "2026-12-30T05:00Z",
+      "window_id": "PRE_STAGE_6_12H",
+      "window_kind": "6-12h",
+      "valid_window": "11:00-17:00",
+      "domain": "West Coast",
+      "centroid": [
+        37.53,
+        -119.38
+      ],
+      "rec_tier": "MONITOR_LOW",
+      "pred_any_pct": 29.3,
+      "pred_con_pct": 28.7,
+      "pred_ffe_pct": 2.2,
+      "obs_any_ffw": 0,
+      "obs_con_ffw": 0,
+      "obs_ffe": 0,
+      "matched_wfos": [],
+      "hit_any": false,
+      "hit_con": false,
+      "hit_ffe": false
+    },
+    {
+      "base_hour_utc": "2026-12-30T06:00Z",
+      "window_id": "ACT_NOW_0_6H",
+      "window_kind": "0-6h",
+      "valid_window": "06:00-12:00",
+      "domain": "West Coast",
+      "centroid": [
+        36.65,
+        -121.73
+      ],
+      "rec_tier": "ISSUE_HIGH",
+      "pred_any_pct": 51.2,
+      "pred_con_pct": 42.3,
+      "pred_ffe_pct": 4.8,
+      "obs_any_ffw": 6,
+      "obs_con_ffw": 2,
+      "obs_ffe": 0,
+      "matched_wfos": [
+        "MTR#7",
+        "MTR#8",
+        "MTR#9",
+        "MTR#10",
+        "MTR#11",
+        "MTR#12"
+      ],
+      "hit_any": true,
+      "hit_con": true,
+      "hit_ffe": false
+    },
+    {
+      "base_hour_utc": "2026-12-30T06:00Z",
+      "window_id": "ACT_NOW_0_6H",
+      "window_kind": "0-6h",
+      "valid_window": "06:00-12:00",
+      "domain": "West Coast",
+      "centroid": [
+        37.94,
+        -120.02
+      ],
+      "rec_tier": "MONITOR_LOW",
+      "pred_any_pct": 28.5,
+      "pred_con_pct": 17.5,
+      "pred_ffe_pct": 1.6,
+      "obs_any_ffw": 0,
+      "obs_con_ffw": 0,
+      "obs_ffe": 0,
+      "matched_wfos": [],
+      "hit_any": false,
+      "hit_con": false,
+      "hit_ffe": false
+    },
+    {
+      "base_hour_utc": "2026-12-30T06:00Z",
+      "window_id": "PRE_STAGE_6_12H",
+      "window_kind": "6-12h",
+      "valid_window": "12:00-18:00",
+      "domain": "West Coast",
+      "centroid": [
+        37.47,
+        -119.32
+      ],
+      "rec_tier": "MONITOR_LOW",
+      "pred_any_pct": 30.1,
+      "pred_con_pct": 30.0,
+      "pred_ffe_pct": 2.2,
+      "obs_any_ffw": 0,
+      "obs_con_ffw": 0,
+      "obs_ffe": 0,
+      "matched_wfos": [],
+      "hit_any": false,
+      "hit_con": false,
+      "hit_ffe": false
+    },
+    {
+      "base_hour_utc": "2026-12-30T07:00Z",
+      "window_id": "ACT_NOW_0_6H",
+      "window_kind": "0-6h",
+      "valid_window": "07:00-13:00",
+      "domain": "West Coast",
+      "centroid": [
+        36.2,
+        -121.56
+      ],
+      "rec_tier": "MONITOR_LOW",
+      "pred_any_pct": 33.7,
+      "pred_con_pct": 31.8,
+      "pred_ffe_pct": 2.6,
+      "obs_any_ffw": 2,
+      "obs_con_ffw": 2,
+      "obs_ffe": 0,
+      "matched_wfos": [
+        "MTR#10",
+        "MTR#11"
+      ],
+      "hit_any": true,
+      "hit_con": true,
+      "hit_ffe": false
+    },
+    {
+      "base_hour_utc": "2026-12-30T07:00Z",
+      "window_id": "ACT_NOW_0_6H",
+      "window_kind": "0-6h",
+      "valid_window": "07:00-13:00",
+      "domain": "West Coast",
+      "centroid": [
+        37.83,
+        -119.68
+      ],
+      "rec_tier": "MONITOR_LOW",
+      "pred_any_pct": 25.1,
+      "pred_con_pct": 22.3,
+      "pred_ffe_pct": 1.7,
+      "obs_any_ffw": 0,
+      "obs_con_ffw": 0,
+      "obs_ffe": 0,
+      "matched_wfos": [],
+      "hit_any": false,
+      "hit_con": false,
+      "hit_ffe": false
+    },
+    {
+      "base_hour_utc": "2026-12-30T07:00Z",
+      "window_id": "PRE_STAGE_6_12H",
+      "window_kind": "6-12h",
+      "valid_window": "13:00-19:00",
+      "domain": "West Coast",
+      "centroid": [
+        37.49,
+        -119.32
+      ],
+      "rec_tier": "MONITOR_LOW",
+      "pred_any_pct": 30.0,
+      "pred_con_pct": 29.9,
+      "pred_ffe_pct": 2.7,
+      "obs_any_ffw": 0,
+      "obs_con_ffw": 0,
+      "obs_ffe": 0,
+      "matched_wfos": [],
+      "hit_any": false,
+      "hit_con": false,
+      "hit_ffe": false
+    },
+    {
+      "base_hour_utc": "2026-12-30T08:00Z",
+      "window_id": "ACT_NOW_0_6H",
+      "window_kind": "0-6h",
+      "valid_window": "08:00-14:00",
+      "domain": "West Coast",
+      "centroid": [
+        36.25,
+        -121.57
+      ],
+      "rec_tier": "ISSUE_HIGH",
+      "pred_any_pct": 61.5,
+      "pred_con_pct": 57.5,
+      "pred_ffe_pct": 4.4,
+      "obs_any_ffw": 2,
+      "obs_con_ffw": 2,
+      "obs_ffe": 0,
+      "matched_wfos": [
+        "MTR#10",
+        "MTR#11"
+      ],
+      "hit_any": true,
+      "hit_con": true,
+      "hit_ffe": false
+    },
+    {
+      "base_hour_utc": "2026-12-30T08:00Z",
+      "window_id": "ACT_NOW_0_6H",
+      "window_kind": "0-6h",
+      "valid_window": "08:00-14:00",
+      "domain": "West Coast",
+      "centroid": [
+        37.84,
+        -119.7
+      ],
+      "rec_tier": "MONITOR_LOW",
+      "pred_any_pct": 27.9,
+      "pred_con_pct": 26.1,
+      "pred_ffe_pct": 2.0,
+      "obs_any_ffw": 0,
+      "obs_con_ffw": 0,
+      "obs_ffe": 0,
+      "matched_wfos": [],
+      "hit_any": false,
+      "hit_con": false,
+      "hit_ffe": false
+    },
+    {
+      "base_hour_utc": "2026-12-30T08:00Z",
+      "window_id": "PRE_STAGE_6_12H",
+      "window_kind": "6-12h",
+      "valid_window": "14:00-20:00",
+      "domain": "West Coast",
+      "centroid": [
+        37.42,
+        -119.29
+      ],
+      "rec_tier": "MONITOR_LOW",
+      "pred_any_pct": 30.3,
+      "pred_con_pct": 30.3,
+      "pred_ffe_pct": 3.1,
+      "obs_any_ffw": 0,
+      "obs_con_ffw": 0,
+      "obs_ffe": 0,
+      "matched_wfos": [],
+      "hit_any": false,
+      "hit_con": false,
+      "hit_ffe": false
+    },
+    {
+      "base_hour_utc": "2026-12-30T09:00Z",
+      "window_id": "ACT_NOW_0_6H",
+      "window_kind": "0-6h",
+      "valid_window": "09:00-15:00",
+      "domain": "West Coast",
+      "centroid": [
+        37.77,
+        -119.61
+      ],
+      "rec_tier": "MONITOR_LOW",
+      "pred_any_pct": 31.7,
+      "pred_con_pct": 30.0,
+      "pred_ffe_pct": 2.3,
+      "obs_any_ffw": 0,
+      "obs_con_ffw": 0,
+      "obs_ffe": 0,
+      "matched_wfos": [],
+      "hit_any": false,
+      "hit_con": false,
+      "hit_ffe": false
+    },
+    {
+      "base_hour_utc": "2026-12-30T10:00Z",
+      "window_id": "ACT_NOW_0_6H",
+      "window_kind": "0-6h",
+      "valid_window": "10:00-16:00",
+      "domain": "West Coast",
+      "centroid": [
+        37.69,
+        -119.61
+      ],
+      "rec_tier": "MONITOR_LOW",
+      "pred_any_pct": 34.1,
+      "pred_con_pct": 33.7,
+      "pred_ffe_pct": 2.8,
+      "obs_any_ffw": 0,
+      "obs_con_ffw": 0,
+      "obs_ffe": 0,
+      "matched_wfos": [],
+      "hit_any": false,
+      "hit_con": false,
+      "hit_ffe": false
+    },
+    {
+      "base_hour_utc": "2026-12-30T11:00Z",
+      "window_id": "ACT_NOW_0_6H",
+      "window_kind": "0-6h",
+      "valid_window": "11:00-17:00",
+      "domain": "West Coast",
+      "centroid": [
+        37.62,
+        -119.52
+      ],
+      "rec_tier": "MONITOR_LOW",
+      "pred_any_pct": 34.6,
+      "pred_con_pct": 34.0,
+      "pred_ffe_pct": 3.0,
+      "obs_any_ffw": 0,
+      "obs_con_ffw": 0,
+      "obs_ffe": 0,
+      "matched_wfos": [],
+      "hit_any": false,
+      "hit_con": false,
+      "hit_ffe": false
+    },
+    {
+      "base_hour_utc": "2026-12-30T12:00Z",
+      "window_id": "ACT_NOW_0_6H",
+      "window_kind": "0-6h",
+      "valid_window": "12:00-18:00",
+      "domain": "West Coast",
+      "centroid": [
+        37.46,
+        -119.34
+      ],
+      "rec_tier": "MONITOR_LOW",
+      "pred_any_pct": 33.1,
+      "pred_con_pct": 32.1,
+      "pred_ffe_pct": 2.9,
+      "obs_any_ffw": 0,
+      "obs_con_ffw": 0,
+      "obs_ffe": 0,
+      "matched_wfos": [],
+      "hit_any": false,
+      "hit_con": false,
+      "hit_ffe": false
+    },
+    {
+      "base_hour_utc": "2026-12-30T13:00Z",
+      "window_id": "ACT_NOW_0_6H",
+      "window_kind": "0-6h",
+      "valid_window": "13:00-19:00",
+      "domain": "West Coast",
+      "centroid": [
+        37.36,
+        -119.29
+      ],
+      "rec_tier": "MONITOR_LOW",
+      "pred_any_pct": 33.4,
+      "pred_con_pct": 32.9,
+      "pred_ffe_pct": 3.1,
+      "obs_any_ffw": 0,
+      "obs_con_ffw": 0,
+      "obs_ffe": 0,
+      "matched_wfos": [],
+      "hit_any": false,
+      "hit_con": false,
+      "hit_ffe": false
+    },
+    {
+      "base_hour_utc": "2026-12-30T14:00Z",
+      "window_id": "ACT_NOW_0_6H",
+      "window_kind": "0-6h",
+      "valid_window": "14:00-20:00",
+      "domain": "West Coast",
+      "centroid": [
+        37.38,
+        -119.3
+      ],
+      "rec_tier": "MONITOR_LOW",
+      "pred_any_pct": 33.1,
+      "pred_con_pct": 32.7,
+      "pred_ffe_pct": 3.2,
+      "obs_any_ffw": 0,
+      "obs_con_ffw": 0,
+      "obs_ffe": 0,
+      "matched_wfos": [],
+      "hit_any": false,
+      "hit_con": false,
+      "hit_ffe": false
     }
   ],
-  "any_ffw_hit_rate_pct": 45.9,
-  "con_ffw_hit_rate_pct": 29.2,
-  "ffe_hit_rate_pct": 2.9,
-  "brier_any_ffw": 0.1709,
+  "any_ffw_hit_rate_pct": 44.8,
+  "con_ffw_hit_rate_pct": 29.4,
+  "ffe_hit_rate_pct": 2.7,
+  "brier_any_ffw": 0.1725,
   "drift_monitor": {
     "tle_7d": {
       "status": "WATCH_BIAS",
-      "n_candidates": 312,
-      "n_missed_ffw": 17,
-      "hit_rate_pct": 46.2,
-      "mean_pred_pct": 32.0,
-      "bias_pct": -14.2,
-      "brier_any": 0.1701,
-      "bss_vs_prod_climo": 0.435,
+      "n_candidates": 327,
+      "n_missed_ffw": 16,
+      "hit_rate_pct": 41.3,
+      "mean_pred_pct": 29.0,
+      "bias_pct": -12.3,
+      "brier_any": 0.1765,
+      "bss_vs_prod_climo": 0.448,
       "reliability_bins": [
         {
           "bin": "0-25%",
-          "n": 183,
-          "pred_pct": 14.9,
-          "obs_pct": 20.8
+          "n": 192,
+          "pred_pct": 15.1,
+          "obs_pct": 20.3
         },
         {
           "bin": "25-50%",
-          "n": 66,
-          "pred_pct": 33.5,
-          "obs_pct": 66.7
+          "n": 87,
+          "pred_pct": 32.5,
+          "obs_pct": 56.3
         },
         {
           "bin": "50-75%",
-          "n": 26,
-          "pred_pct": 66.3,
-          "obs_pct": 96.2
+          "n": 22,
+          "pred_pct": 65.2,
+          "obs_pct": 95.5
         },
         {
           "bin": "75-100%",
-          "n": 37,
-          "pred_pct": 89.6,
+          "n": 26,
+          "pred_pct": 89.1,
           "obs_pct": 100.0
         }
       ]
     },
     "tle_30d": {
       "status": "WATCH_BIAS",
-      "n_candidates": 407,
+      "n_candidates": 442,
       "n_missed_ffw": 29,
-      "hit_rate_pct": 45.9,
-      "mean_pred_pct": 34.3,
-      "bias_pct": -11.7,
-      "brier_any": 0.1709,
-      "bss_vs_prod_climo": 0.434,
+      "hit_rate_pct": 44.8,
+      "mean_pred_pct": 33.9,
+      "bias_pct": -10.9,
+      "brier_any": 0.1725,
+      "bss_vs_prod_climo": 0.437,
       "reliability_bins": [
         {
           "bin": "0-25%",
-          "n": 216,
-          "pred_pct": 15.8,
-          "obs_pct": 19.0
+          "n": 225,
+          "pred_pct": 15.9,
+          "obs_pct": 18.7
         },
         {
           "bin": "25-50%",
-          "n": 104,
-          "pred_pct": 34.7,
-          "obs_pct": 62.5
+          "n": 128,
+          "pred_pct": 33.9,
+          "obs_pct": 57.0
         },
         {
           "bin": "50-75%",
-          "n": 31,
-          "pred_pct": 65.8,
-          "obs_pct": 93.5
+          "n": 33,
+          "pred_pct": 65.2,
+          "obs_pct": 93.9
         },
         {
           "bin": "75-100%",
@@ -10189,31 +10993,31 @@
     },
     "tle_all": {
       "status": "WATCH_BIAS",
-      "n_candidates": 407,
+      "n_candidates": 442,
       "n_missed_ffw": 29,
-      "hit_rate_pct": 45.9,
-      "mean_pred_pct": 34.3,
-      "bias_pct": -11.7,
-      "brier_any": 0.1709,
-      "bss_vs_prod_climo": 0.434,
+      "hit_rate_pct": 44.8,
+      "mean_pred_pct": 33.9,
+      "bias_pct": -10.9,
+      "brier_any": 0.1725,
+      "bss_vs_prod_climo": 0.437,
       "reliability_bins": [
         {
           "bin": "0-25%",
-          "n": 216,
-          "pred_pct": 15.8,
-          "obs_pct": 19.0
+          "n": 225,
+          "pred_pct": 15.9,
+          "obs_pct": 18.7
         },
         {
           "bin": "25-50%",
-          "n": 104,
-          "pred_pct": 34.7,
-          "obs_pct": 62.5
+          "n": 128,
+          "pred_pct": 33.9,
+          "obs_pct": 57.0
         },
         {
           "bin": "50-75%",
-          "n": 31,
-          "pred_pct": 65.8,
-          "obs_pct": 93.5
+          "n": 33,
+          "pred_pct": 65.2,
+          "obs_pct": 93.9
         },
         {
           "bin": "75-100%",
