@@ -1,37 +1,37 @@
 {
-  "updated_utc": "2026-12-31T09:36:42Z",
+  "updated_utc": "2026-12-31T12:38:34Z",
   "tle_7d": {
     "status": "HEALTHY",
-    "n_candidates": 295,
-    "n_missed_ffw": 17,
-    "hit_rate_pct": 30.5,
-    "mean_pred_pct": 26.8,
-    "bias_pct": -3.7,
-    "brier_any": 0.1472,
-    "bss_vs_prod_climo": 0.592,
+    "n_candidates": 284,
+    "n_missed_ffw": 16,
+    "hit_rate_pct": 27.8,
+    "mean_pred_pct": 25.7,
+    "bias_pct": -2.1,
+    "brier_any": 0.1434,
+    "bss_vs_prod_climo": 0.613,
     "reliability_bins": [
       {
         "bin": "0-25%",
-        "n": 181,
+        "n": 179,
         "pred_pct": 14.8,
-        "obs_pct": 16.0
+        "obs_pct": 15.1
       },
       {
         "bin": "25-50%",
-        "n": 81,
-        "pred_pct": 33.6,
-        "obs_pct": 35.8
+        "n": 79,
+        "pred_pct": 33.5,
+        "obs_pct": 34.2
       },
       {
         "bin": "50-75%",
-        "n": 17,
-        "pred_pct": 66.7,
-        "obs_pct": 94.1
+        "n": 12,
+        "pred_pct": 65.6,
+        "obs_pct": 91.7
       },
       {
         "bin": "75-100%",
-        "n": 16,
-        "pred_pct": 86.2,
+        "n": 14,
+        "pred_pct": 87.5,
         "obs_pct": 100.0
       }
     ]
@@ -109,32 +109,32 @@
     ]
   },
   "ai_ero": {
-    "archived_snapshots": 280,
-    "verified_days_total": 215,
+    "archived_snapshots": 285,
+    "verified_days_total": 229,
     "by_lead_day": {
       "D1": {
+        "verified_days": 54,
+        "corridors_scored": 0,
+        "corridor_hit_pct": null,
+        "mean_brier_day": 0.2552
+      },
+      "D2": {
         "verified_days": 51,
         "corridors_scored": 0,
         "corridor_hit_pct": null,
-        "mean_brier_day": 0.2702
+        "mean_brier_day": 0.2377
       },
-      "D2": {
+      "D3": {
         "verified_days": 47,
         "corridors_scored": 0,
         "corridor_hit_pct": null,
-        "mean_brier_day": 0.258
-      },
-      "D3": {
-        "verified_days": 43,
-        "corridors_scored": 0,
-        "corridor_hit_pct": null,
-        "mean_brier_day": 0.2423
+        "mean_brier_day": 0.2217
       },
       "D4": {
-        "verified_days": 39,
+        "verified_days": 42,
         "corridors_scored": 0,
         "corridor_hit_pct": null,
-        "mean_brier_day": 0.2544
+        "mean_brier_day": 0.2364
       },
       "D5": {
         "verified_days": 35,
