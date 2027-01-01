@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2027-01-01T09:36:29Z",
+  "updated_utc": "2027-01-01T12:37:24Z",
   "tle_7d": {
     "status": "HEALTHY",
     "n_candidates": 261,
@@ -103,32 +103,32 @@
     ]
   },
   "ai_ero": {
-    "archived_snapshots": 300,
-    "verified_days_total": 235,
+    "archived_snapshots": 305,
+    "verified_days_total": 249,
     "by_lead_day": {
       "D1": {
+        "verified_days": 58,
+        "corridors_scored": 0,
+        "corridor_hit_pct": null,
+        "mean_brier_day": 0.2434
+      },
+      "D2": {
         "verified_days": 55,
         "corridors_scored": 0,
         "corridor_hit_pct": null,
-        "mean_brier_day": 0.2506
+        "mean_brier_day": 0.2329
       },
-      "D2": {
+      "D3": {
         "verified_days": 51,
         "corridors_scored": 0,
         "corridor_hit_pct": null,
-        "mean_brier_day": 0.2377
-      },
-      "D3": {
-        "verified_days": 47,
-        "corridors_scored": 0,
-        "corridor_hit_pct": null,
-        "mean_brier_day": 0.2217
+        "mean_brier_day": 0.2271
       },
       "D4": {
-        "verified_days": 43,
+        "verified_days": 46,
         "corridors_scored": 0,
         "corridor_hit_pct": null,
-        "mean_brier_day": 0.2311
+        "mean_brier_day": 0.2297
       },
       "D5": {
         "verified_days": 39,
