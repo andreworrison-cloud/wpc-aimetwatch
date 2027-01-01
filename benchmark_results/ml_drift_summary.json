@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2027-01-01T15:37:27Z",
+  "updated_utc": "2027-01-01T18:36:42Z",
   "tle_7d": {
     "status": "HEALTHY",
     "n_candidates": 261,
@@ -103,7 +103,7 @@
     ]
   },
   "ai_ero": {
-    "archived_snapshots": 305,
+    "archived_snapshots": 310,
     "verified_days_total": 255,
     "by_lead_day": {
       "D1": {
